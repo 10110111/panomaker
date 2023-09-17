@@ -1,0 +1,70 @@
+#include "FileList.hpp"
+#include <QDir>
+#include <QDebug>
+#include <QFileInfo>
+#include <QVBoxLayout>
+#include <QListWidget>
+
+namespace
+{
+
+enum ItemRole
+{
+    FilePathRole = Qt::UserRole,
+};
+
+}
+
+FileList::FileList(QWidget* parent)
+    : QDockWidget(tr("Files"), parent)
+{
+    const auto holder = new QWidget;
+    setWidget(holder);
+    const auto layout = new QVBoxLayout;
+    holder->setLayout(layout);
+    list_ = new QListWidget;
+    layout->addWidget(list_);
+
+    connect(list_, &QListWidget::itemSelectionChanged, this, &FileList::onItemSelected);
+}
+
+void FileList::addFiles(QStringList const& files)
+{
+    for(const auto& file : files)
+    {
+        const auto item = new QListWidgetItem(QFileInfo(file).fileName());
+        item->setData(FilePathRole, file);
+        list_->addItem(item);
+    }
+}
+
+void FileList::onItemSelected()
+{
+    const auto filename = currentFilePath();
+    if(!filename.isEmpty())
+        emit fileSelected(currentFilePath());
+}
+
+int FileList::currentItemRow() const
+{
+    const auto currItem = list_->currentItem();
+    for(int row = 0; row < list_->count(); ++row)
+        if(list_->item(row) == currItem)
+            return row;
+    return -1;
+}
+
+QString FileList::currentFilePath() const
+{
+    const auto items = list_->selectedItems();
+    if(items.isEmpty()) return {};
+    return items[0]->data(FilePathRole).toString();
+}
+
+QStringList FileList::filePaths() const
+{
+    QStringList files;
+    for(int row = 0; row < list_->count(); ++row)
+        files.push_back(list_->item(row)->data(FilePathRole).toString());
+    return files;
+}
