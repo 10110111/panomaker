@@ -13,6 +13,18 @@ class ToolsWidget : public QDockWidget
     Q_OBJECT
 
 public:
+    struct ImageSettings
+    {
+        // All angles in degrees
+        double horizontalFoV;
+        double verticalFoV;
+        double centerElevation;
+        double centerAzimuth;
+        double imageRoll;
+        double opacity;
+    };
+
+public:
     ToolsWidget(FileList* fileList, QWidget* parent=nullptr);
     QStringList filePaths() const;
     QVector2D imageFoV(QString const& filePath) const;
@@ -28,21 +40,13 @@ public:
     void setCameraYaw(double yaw);
     void setZoomFactor(double zoom);
 
+    void setImageProps(QStringList const& filePaths, std::vector<ImageSettings> const& props);
+    bool saveProject(QString const& path) const;
+
 signals:
     void settingChanged();
 
 private:
-    struct ImageSettings
-    {
-        // All angles in degrees
-        double horizontalFoV;
-        double verticalFoV;
-        double centerElevation;
-        double centerAzimuth;
-        double imageRoll;
-        double opacity;
-    };
-
     void onFileSelected(QString const& filePath);
     void populatePerFileData();
     void setImageProp(double ImageSettings::* prop, double value);

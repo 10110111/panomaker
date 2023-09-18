@@ -1,10 +1,14 @@
 #include "MainWindow.hpp"
+#include <QFile>
 #include <QScreen>
 #include <QSpinBox>
 #include <QKeyEvent>
 #include <QFileInfo>
 #include <QCheckBox>
 #include <QStatusBar>
+#include <QFileDialog>
+#include <QMessageBox>
+#include <QTextStream>
 #include <QHBoxLayout>
 #include <QDockWidget>
 #include <QApplication>
@@ -13,17 +17,116 @@
 #include "ToolsWidget.hpp"
 #include "FileList.hpp"
 
+struct Project
+{
+    QStringList filePaths;
+    std::vector<ToolsWidget::ImageSettings> perImageData;
+    bool empty() const { return filePaths.isEmpty(); }
+};
+
+Project parseProject(QWidget* parent, QString const& filePath)
+{
+    QFile file(filePath);
+    if(!file.open(QFile::ReadOnly))
+    {
+        QMessageBox::critical(parent, QObject::tr("Failed to open file"),
+                              QObject::tr("Failed to open project file:\n%1").arg(file.errorString()));
+        qApp->exit(1);
+    }
+    Project project;
+    QTextStream stream(&file);
+    try
+    {
+        int lineNum = 1;
+        for(auto line = stream.readLine(); !line.isNull(); line = stream.readLine(), ++lineNum)
+        {
+            if(line.startsWith("file "))
+            {
+                project.filePaths.push_back(line.mid(5));
+                project.perImageData.push_back({});
+                continue;
+            }
+            if(project.filePaths.size() == 0)
+                throw std::runtime_error(QString("Unexpected non-file line %1").arg(lineNum).toStdString());
+
+            auto& img = project.perImageData.back();
+
+            bool ok = false;
+            if(line.startsWith(" horizontalFoV "))
+            {
+                img.horizontalFoV = line.mid(sizeof " horizontalFoV " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad horizontalFoV entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" verticalFoV "))
+            {
+                img.verticalFoV = line.mid(sizeof " verticalFoV " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad verticalFoV entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" centerElevation "))
+            {
+                img.centerElevation = line.mid(sizeof " centerElevation " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad centerElevation entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" centerAzimuth "))
+            {
+                img.centerAzimuth = line.mid(sizeof " centerAzimuth " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad centerAzimuth entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" imageRoll "))
+            {
+                img.imageRoll = line.mid(sizeof " imageRoll " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad imageRoll entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" opacity "))
+            {
+                img.opacity = line.mid(sizeof " opacity " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad opacity entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+        }
+    }
+    catch(std::exception const& ex)
+    {
+        QMessageBox::critical(parent, QObject::tr("Failed to parse project file"), ex.what());
+        qApp->exit(1);
+    }
+    return project;
+}
+
 MainWindow::MainWindow(QStringList const& files)
 {
     statusBar();
     setWindowTitle("PanoMaker");
 
+    Project project;
+    if(files.size() == 1 && files[0].endsWith(".panoproj"))
+        project = parseProject(this, files[0]);
+
     const auto fileList = new FileList;
     addDockWidget(Qt::LeftDockWidgetArea, fileList);
     docks.push_back(fileList);
-    fileList->addFiles(files);
+    fileList->addFiles(project.empty() ? files : project.filePaths);
 
-    const auto tools = new ToolsWidget(fileList);
+    tools = new ToolsWidget(fileList);
+    if(!project.empty())
+        tools->setImageProps(project.filePaths, project.perImageData);
     addDockWidget(Qt::TopDockWidgetArea, tools);
     docks.push_back(tools);
 
@@ -39,6 +142,39 @@ MainWindow::MainWindow(QStringList const& files)
     connect(tools, &ToolsWidget::settingChanged, canvas, qOverload<>(&QWidget::update));
 
     qApp->installEventFilter(this);
+}
+
+void MainWindow::closeEvent(QCloseEvent*const event)
+{
+    const auto ret = QMessageBox::question(this, tr("Question"), tr("Save project?"),
+                                           QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,
+                                           QMessageBox::Yes);
+    switch(ret)
+    {
+    case QMessageBox::Yes:
+    {
+        const auto path = QFileDialog::getSaveFileName(this, tr("Save project"), {},
+                                                       "PanoMaker projects (*.panoproj)");
+        if(path.isNull())
+        {
+            event->ignore();
+            break;
+        }
+        if(!tools->saveProject(path))
+        {
+            event->ignore();
+            break;
+        }
+        event->accept();
+        break;
+    }
+    case QMessageBox::No:
+        event->accept();
+        break;
+    default:
+        event->ignore();
+        break;
+    }
 }
 
 bool MainWindow::eventFilter(QObject*const obj, QEvent*const event)

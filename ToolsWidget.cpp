@@ -1,7 +1,11 @@
 #include "ToolsWidget.hpp"
 
 #include <cmath>
+#include <cassert>
+#include <QFile>
 #include <QDebug>
+#include <QTextStream>
+#include <QMessageBox>
 #include "Manipulator.hpp"
 #include "FileList.hpp"
 
@@ -94,6 +98,47 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
 
     connect(fileList_, &FileList::fileSelected, this, &ToolsWidget::onFileSelected);
     populatePerFileData();
+}
+
+void ToolsWidget::setImageProps(QStringList const& filePaths, std::vector<ImageSettings> const& props)
+{
+    assert(unsigned(filePaths.size()) == props.size());
+    perFileData_.clear();
+    for(int n = 0; n < filePaths.size(); ++n)
+        perFileData_.emplace(filePaths[n], props[n]);
+}
+
+bool ToolsWidget::saveProject(QString const& path) const
+{
+    QFile file(path);
+    if(!file.open(QFile::WriteOnly))
+    {
+        QMessageBox::critical(const_cast<ToolsWidget*>(this), QObject::tr("Failure saving project"),
+                              QObject::tr("Failed to open project file for writing:\n%1").arg(file.errorString()));
+        return false;
+    }
+
+    {
+        QTextStream stream(&file);
+        for(const auto& data : perFileData_)
+        {
+            stream << "file " << data.first << "\n"
+                   << " horizontalFoV " << data.second.horizontalFoV << "\n"
+                   << " verticalFoV " << data.second.verticalFoV << "\n"
+                   << " centerElevation " << data.second.centerElevation << "\n"
+                   << " centerAzimuth " << data.second.centerAzimuth << "\n"
+                   << " imageRoll " << data.second.imageRoll << "\n"
+                   << " opacity " << data.second.opacity << "\n";
+        }
+    }
+
+    if(!file.flush())
+    {
+        QMessageBox::critical(const_cast<ToolsWidget*>(this), QObject::tr("Failure saving project"),
+                              QObject::tr("Failed to write project:\n%1").arg(file.errorString()));
+        return false;
+    }
+    return true;
 }
 
 void ToolsWidget::setImagePropsEnabled(const bool enable)
