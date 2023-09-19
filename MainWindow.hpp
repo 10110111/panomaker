@@ -11,8 +11,10 @@ public:
 protected:
     void closeEvent(QCloseEvent* event) override;
     bool eventFilter(QObject* obj, QEvent* event) override;
+    void handleProjectChange();
 private:
     std::vector<QDockWidget*> docks;
     ImageCanvas* canvas=nullptr;
     ToolsWidget* tools=nullptr;
+    QString projectFile;
 };

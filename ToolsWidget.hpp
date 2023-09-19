@@ -42,9 +42,11 @@ public:
 
     void setImageProps(QStringList const& filePaths, std::vector<ImageSettings> const& props);
     bool saveProject(QString const& path) const;
+    bool projectNeedsSaving() const { return projectChanged_; }
 
 signals:
     void settingChanged();
+    void projectChanged();
 
 private:
     void onFileSelected(QString const& filePath);
@@ -65,4 +67,5 @@ private:
     Manipulator* cameraPitch_=nullptr;
     QCheckBox* horizonLine_=nullptr;
     std::map<QString, ImageSettings> perFileData_;
+    bool projectChanged_ = false;
 };

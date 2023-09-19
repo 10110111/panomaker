@@ -167,12 +167,20 @@ void ToolsWidget::onFileSelected(QString const& filePath)
     }
 
     const auto& data = dataIt->second;
-    centerElevation_->setValue(data.centerElevation);
-    centerAzimuth_->setValue(data.centerAzimuth);
-    imageRoll_->setValue(data.imageRoll);
-    horizontalFoV_->setValue(data.horizontalFoV);
-    verticalFoV_->setValue(data.verticalFoV);
-    opacity_->setValue(data.opacity);
+    {
+        QSignalBlocker bCE(centerElevation_);
+        QSignalBlocker bCA(centerAzimuth_);
+        QSignalBlocker bIR(imageRoll_);
+        QSignalBlocker bHFV(horizontalFoV_);
+        QSignalBlocker bVFV(verticalFoV_);
+        QSignalBlocker bO(opacity_);
+        centerElevation_->setValue(data.centerElevation);
+        centerAzimuth_->setValue(data.centerAzimuth);
+        imageRoll_->setValue(data.imageRoll);
+        horizontalFoV_->setValue(data.horizontalFoV);
+        verticalFoV_->setValue(data.verticalFoV);
+        opacity_->setValue(data.opacity);
+    }
     setImagePropsEnabled(true);
 }
 
@@ -202,6 +210,9 @@ void ToolsWidget::setImageProp(double ImageSettings::*const prop, const double v
 
     auto& data = dataIt->second;
     data.*prop = value;
+
+    projectChanged_ = true;
+    emit projectChanged();
 }
 
 QVector2D ToolsWidget::imageFoV(QString const& filePath) const

@@ -17,6 +17,8 @@
 #include "ToolsWidget.hpp"
 #include "FileList.hpp"
 
+static const QString appName = "PanoMaker";
+
 struct Project
 {
     QStringList filePaths;
@@ -113,11 +115,16 @@ Project parseProject(QWidget* parent, QString const& filePath)
 MainWindow::MainWindow(QStringList const& files)
 {
     statusBar();
-    setWindowTitle("PanoMaker");
+    setWindowTitle(appName);
 
     Project project;
     if(files.size() == 1 && files[0].endsWith(".panoproj"))
         project = parseProject(this, files[0]);
+    if(!project.empty())
+    {
+        projectFile = files[0];
+        setWindowTitle(QFileInfo(projectFile).fileName() + " - " + appName);
+    }
 
     const auto fileList = new FileList;
     addDockWidget(Qt::LeftDockWidgetArea, fileList);
@@ -140,12 +147,25 @@ MainWindow::MainWindow(QStringList const& files)
     canvas->setFocus(Qt::OtherFocusReason);
 
     connect(tools, &ToolsWidget::settingChanged, canvas, qOverload<>(&QWidget::update));
+    connect(tools, &ToolsWidget::projectChanged, this, &MainWindow::handleProjectChange);
 
     qApp->installEventFilter(this);
 }
 
+void MainWindow::handleProjectChange()
+{
+    if(projectFile.isNull()) return;
+    setWindowTitle(QFileInfo(projectFile).fileName() + "* - " + appName);
+}
+
 void MainWindow::closeEvent(QCloseEvent*const event)
 {
+    if(!tools->projectNeedsSaving())
+    {
+        event->accept();
+        return;
+    }
+
     const auto ret = QMessageBox::question(this, tr("Question"), tr("Save project?"),
                                            QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,
                                            QMessageBox::Yes);
