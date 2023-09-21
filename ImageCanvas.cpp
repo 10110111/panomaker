@@ -163,10 +163,10 @@ void main()
 
     const float R = acos(clamp(dot(viewDir, imageCenterDir), -1., 1.));
     const float angle = atan(dot(viewDir, imageUpDir), dot(viewDir, imageRightDir)) - imageRoll;
-    const vec2 texCoord = 0.5 + tan(R)/(2*tan(imageFoV/2)) * vec2(cos(angle), sin(angle));
-    const vec4 texColor = texture(tex, texCoord);
+    const vec2 centeredTexCoord = tan(R)/(2*tan(imageFoV/2)) * vec2(cos(angle), sin(angle));
+    const vec4 texColor = texture(tex, 0.5 + centeredTexCoord);
 
-    color = R>PI/2 || abs(texCoord.s-0.5)>0.5 || abs(texCoord.t-0.5)>0.5 ? vec4(0) : vec4(texColor.rgb, opacity);
+    color = R>PI/2 || abs(centeredTexCoord.s)>0.5 || abs(centeredTexCoord.t)>0.5 ? vec4(0) : vec4(texColor.rgb, opacity);
 
     if(showHorizon)
     {
