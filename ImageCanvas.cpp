@@ -126,6 +126,10 @@ vec3 calcViewDir()
     vec2 pos=position.xy/zoomFactor;
     if(projection==PROJ_EQUIRECTANGULAR)
     {
+        if(viewportAspectRatio < 2)
+            pos.x *= 0.5*viewportAspectRatio;
+        if(viewportAspectRatio > 2)
+            pos.y /= 0.5*viewportAspectRatio;
         return cameraRotation*vec3(cos(pos.x*PI)*cos(pos.y*(PI/2)),
                                    sin(pos.x*PI)*cos(pos.y*(PI/2)),
                                    sin(pos.y*(PI/2)));
