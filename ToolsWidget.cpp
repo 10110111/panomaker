@@ -2,6 +2,8 @@
 
 #include <cmath>
 #include <cassert>
+#include <glm/glm.hpp>
+#include <glm/gtx/transform.hpp>
 #include <QFile>
 #include <QDebug>
 #include <QTextStream>
@@ -60,17 +62,10 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
                 emit settingChanged();
             });
 
-    horizontalFoV_ = addManipulator(layout, tr("Horizontal &FoV"), 0.001, 180, 0, 3, u8"\u00b0");
-    connect(horizontalFoV_, &Manipulator::valueChanged, this, [this](const double v)
+    smallerSideFoV_ = addManipulator(layout, tr("Smaller side &FoV"), 0, 179.999, 70, 3, u8"\u00b0");
+    connect(smallerSideFoV_, &Manipulator::valueChanged, this, [this](const double v)
             {
-                setImageProp(&ImageSettings::horizontalFoV, v);
-                emit settingChanged();
-            });
-
-    verticalFoV_ = addManipulator(layout, tr("Vertical Fo&V"), 0.001, 180, 0, 3, u8"\u00b0");
-    connect(verticalFoV_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::verticalFoV, v);
+                setImageProp(&ImageSettings::smallerSideFoV, v);
                 emit settingChanged();
             });
 
@@ -86,8 +81,39 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
 
     cameraPitch_ = addManipulator(layout, tr("Camera &pitch"), -90, 90, 0, 2, u8"\u00b0");
     connect(cameraPitch_, &Manipulator::valueChanged, this, &ToolsWidget::settingChanged);
-    cameraYaw_ = addManipulator(layout, tr("Camera &yaw"),-180,180, 0, 2, u8"\u00b0");
+    cameraYaw_ = addManipulator(layout, tr("Camera ya&w"),-180,180, 0, 2, u8"\u00b0");
     connect(cameraYaw_, &Manipulator::valueChanged, this, &ToolsWidget::settingChanged);
+
+    distortionA_ = addManipulator(layout, tr("Distortion &a"), -1,1, 0, 7, u8"\u00b0");
+    connect(distortionA_, &Manipulator::valueChanged, this, [this](const double v)
+            {
+                setImageProp(&ImageSettings::distortionA, v);
+                emit settingChanged();
+            });
+    distortionB_ = addManipulator(layout, tr("Distortion &b"), -1,1, 0, 7, u8"\u00b0");
+    connect(distortionB_, &Manipulator::valueChanged, this, [this](const double v)
+            {
+                setImageProp(&ImageSettings::distortionB, v);
+                emit settingChanged();
+            });
+    distortionC_ = addManipulator(layout, tr("Distortion &c"), -1,1, 0, 7, u8"\u00b0");
+    connect(distortionC_, &Manipulator::valueChanged, this, [this](const double v)
+            {
+                setImageProp(&ImageSettings::distortionC, v);
+                emit settingChanged();
+            });
+    imageCenterShiftX_ = addManipulator(layout, tr("Center shift &X"), -500,500, 0, 3, " px");
+    connect(imageCenterShiftX_, &Manipulator::valueChanged, this, [this](const double v)
+            {
+                setImageProp(&ImageSettings::imageCenterShiftX, v);
+                emit settingChanged();
+            });
+    imageCenterShiftY_ = addManipulator(layout, tr("Center shift &Y"), -500,500, 0, 3, " px");
+    connect(imageCenterShiftY_, &Manipulator::valueChanged, this, [this](const double v)
+            {
+                setImageProp(&ImageSettings::imageCenterShiftY, v);
+                emit settingChanged();
+            });
 
     horizonLine_ = new QCheckBox(tr("Show &horizon line"));
     connect(horizonLine_, &QCheckBox::stateChanged, this, &ToolsWidget::settingChanged);
@@ -123,8 +149,12 @@ bool ToolsWidget::saveProject(QString const& path) const
         for(const auto& data : perFileData_)
         {
             stream << "file " << data.first << "\n"
-                   << " horizontalFoV " << data.second.horizontalFoV << "\n"
-                   << " verticalFoV " << data.second.verticalFoV << "\n"
+                   << " smallerSideFoV " << data.second.smallerSideFoV << "\n"
+                   << " distortionA " << data.second.distortionA << "\n"
+                   << " distortionB " << data.second.distortionB << "\n"
+                   << " distortionC " << data.second.distortionC << "\n"
+                   << " imageCenterShiftX " << data.second.imageCenterShiftX << "\n"
+                   << " imageCenterShiftY " << data.second.imageCenterShiftY << "\n"
                    << " centerElevation " << data.second.centerElevation << "\n"
                    << " centerAzimuth " << data.second.centerAzimuth << "\n"
                    << " imageRoll " << data.second.imageRoll << "\n"
@@ -146,8 +176,12 @@ void ToolsWidget::setImagePropsEnabled(const bool enable)
     centerElevation_->setEnabled(enable);
     centerAzimuth_->setEnabled(enable);
     imageRoll_->setEnabled(enable);
-    horizontalFoV_->setEnabled(enable);
-    verticalFoV_->setEnabled(enable);
+    smallerSideFoV_->setEnabled(enable);
+    distortionA_->setEnabled(enable);
+    distortionB_->setEnabled(enable);
+    distortionC_->setEnabled(enable);
+    imageCenterShiftX_->setEnabled(enable);
+    imageCenterShiftY_->setEnabled(enable);
     opacity_->setEnabled(enable);
 }
 
@@ -171,14 +205,22 @@ void ToolsWidget::onFileSelected(QString const& filePath)
         QSignalBlocker bCE(centerElevation_);
         QSignalBlocker bCA(centerAzimuth_);
         QSignalBlocker bIR(imageRoll_);
-        QSignalBlocker bHFV(horizontalFoV_);
-        QSignalBlocker bVFV(verticalFoV_);
+        QSignalBlocker bSSFV(smallerSideFoV_);
+        QSignalBlocker bDA(distortionA_);
+        QSignalBlocker bDB(distortionB_);
+        QSignalBlocker bDC(distortionC_);
+        QSignalBlocker bICSX(imageCenterShiftX_);
+        QSignalBlocker bICSY(imageCenterShiftY_);
         QSignalBlocker bO(opacity_);
         centerElevation_->setValue(data.centerElevation);
         centerAzimuth_->setValue(data.centerAzimuth);
         imageRoll_->setValue(data.imageRoll);
-        horizontalFoV_->setValue(data.horizontalFoV);
-        verticalFoV_->setValue(data.verticalFoV);
+        smallerSideFoV_->setValue(data.smallerSideFoV);
+        distortionA_->setValue(data.distortionA);
+        distortionB_->setValue(data.distortionB);
+        distortionC_->setValue(data.distortionC);
+        imageCenterShiftX_->setValue(data.imageCenterShiftX);
+        imageCenterShiftY_->setValue(data.imageCenterShiftY);
         opacity_->setValue(data.opacity);
     }
     setImagePropsEnabled(true);
@@ -190,8 +232,7 @@ void ToolsWidget::populatePerFileData()
     for(const auto& file : fileList_->filePaths())
     {
         ImageSettings settings{};
-        settings.horizontalFoV = 90; // FIXME: take the value from EXIF
-        settings.verticalFoV = 70; // FIXME: take the value from EXIF
+        settings.smallerSideFoV = 70; // FIXME: take the value (and the distortion values) from lensfun
         settings.opacity = 1;
         perFileData_.emplace(file, settings);
     }
@@ -215,10 +256,34 @@ void ToolsWidget::setImageProp(double ImageSettings::*const prop, const double v
     emit projectChanged();
 }
 
-QVector2D ToolsWidget::imageFoV(QString const& filePath) const
+float ToolsWidget::distortionA(QString const& filePath) const
 {
-    GET_IMAGE_DATA(filePath, "image FoV", QVector2D(M_PI/2,M_PI/2));
-    return QVector2D(degree * data.horizontalFoV, degree * data.verticalFoV);
+    GET_IMAGE_DATA(filePath, "distortion value a", 0);
+    return data.distortionA;
+}
+
+float ToolsWidget::distortionB(QString const& filePath) const
+{
+    GET_IMAGE_DATA(filePath, "distortion value b", 0);
+    return data.distortionB;
+}
+
+float ToolsWidget::distortionC(QString const& filePath) const
+{
+    GET_IMAGE_DATA(filePath, "distortion value c", 0);
+    return data.distortionC;
+}
+
+QVector2D ToolsWidget::imageCenterShift(QString const& filePath) const
+{
+    GET_IMAGE_DATA(filePath, "image center shift", QVector2D(0,0));
+    return QVector2D(data.imageCenterShiftX, data.imageCenterShiftY);
+}
+
+float ToolsWidget::imageSmallerSideFoV(QString const& filePath) const
+{
+    GET_IMAGE_DATA(filePath, "image smaller side FoV", M_PI/2);
+    return degree * data.smallerSideFoV;
 }
 
 QVector3D ToolsWidget::imageCenterDir(QString const& filePath) const
@@ -229,6 +294,24 @@ QVector3D ToolsWidget::imageCenterDir(QString const& filePath) const
                      std::sin(degree*data.centerElevation));
 }
 
+QVector3D ToolsWidget::imageUpDir(QString const& filePath) const
+{
+    GET_IMAGE_DATA(filePath, "image up direction", QVector3D(0,0,1));
+
+	const auto az = degree*data.centerAzimuth;
+	const auto el = degree*data.centerElevation;
+	// This unrotated direction is just a derivative of imageCenterDir() with respect to elevation
+	const auto sinEl = std::sin(el);
+	const auto cosEl = std::cos(el);
+	const auto cosAz = std::cos(az);
+	const auto sinAz = std::sin(az);
+	const glm::vec3 unrotated(-sinEl * cosAz, -sinEl * sinAz, cosEl);
+	// The rotated direction that we return is the one that takes imageRoll() into account.
+	const glm::vec3 centerDir(cosEl * cosAz, cosEl * sinAz, sinEl); // same as imageCenterDir(), but reusing sines & cosines
+	const glm::mat3 rotator = glm::rotate(-imageRoll(filePath), centerDir);
+	const glm::vec3 rotated = rotator * unrotated;
+	return QVector3D(rotated[0], rotated[1], rotated[2]);
+}
 float ToolsWidget::imageRoll(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "image roll", 0);

@@ -16,8 +16,12 @@ public:
     struct ImageSettings
     {
         // All angles in degrees
-        double horizontalFoV;
-        double verticalFoV;
+        double smallerSideFoV;
+        double distortionA;
+        double distortionB;
+        double distortionC;
+        double imageCenterShiftX;
+        double imageCenterShiftY;
         double centerElevation;
         double centerAzimuth;
         double imageRoll;
@@ -27,14 +31,21 @@ public:
 public:
     ToolsWidget(FileList* fileList, QWidget* parent=nullptr);
     QStringList filePaths() const;
-    QVector2D imageFoV(QString const& filePath) const;
+    float imageSmallerSideFoV(QString const& filePath) const;
     QVector3D imageCenterDir(QString const& filePath) const;
+    QVector3D imageUpDir(QString const& filePath) const;
     float imageRoll(QString const& filePath) const;
     float opacity(QString const& filePath) const;
+
+    float distortionA(QString const& filePath) const;
+    float distortionB(QString const& filePath) const;
+    float distortionC(QString const& filePath) const;
+    QVector2D imageCenterShift(QString const& filePath) const;
+
+    bool horizonLineEnabled() const { return horizonLine_->isChecked(); }
     float zoomFactor() const { return zoomFactor_->value(); }
     float cameraPitch() const { return cameraPitch_->value() * M_PI/180; }
     float cameraYaw() const { return cameraYaw_->value() * M_PI/180; }
-    bool horizonLineEnabled() const { return horizonLine_->isChecked(); }
 
     void setCameraPitch(double pitch);
     void setCameraYaw(double yaw);
@@ -59,12 +70,16 @@ private:
     Manipulator* centerElevation_=nullptr;
     Manipulator* centerAzimuth_=nullptr;
     Manipulator* imageRoll_=nullptr;
-    Manipulator* horizontalFoV_=nullptr;
-    Manipulator* verticalFoV_=nullptr;
+    Manipulator* smallerSideFoV_=nullptr;
     Manipulator* opacity_=nullptr;
     Manipulator* zoomFactor_=nullptr;
     Manipulator* cameraYaw_=nullptr;
     Manipulator* cameraPitch_=nullptr;
+    Manipulator* distortionA_=nullptr;
+    Manipulator* distortionB_=nullptr;
+    Manipulator* distortionC_=nullptr;
+    Manipulator* imageCenterShiftX_=nullptr;
+    Manipulator* imageCenterShiftY_=nullptr;
     QCheckBox* horizonLine_=nullptr;
     std::map<QString, ImageSettings> perFileData_;
     bool projectChanged_ = false;

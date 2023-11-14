@@ -91,11 +91,16 @@ void main()
 uniform float zoomFactor;
 uniform mat3 cameraRotation;
 uniform float viewportAspectRatio;
-uniform vec2 imageFoV;
 uniform vec3 imageCenterDir;
-uniform float imageRoll;
+uniform vec3 imageUpDir;
 uniform float opacity;
 uniform bool showHorizon;
+uniform float distortionTerm1;
+uniform float distortionTerm2;
+uniform float distortionTerm3;
+uniform vec2 imageCenterShift;
+uniform float distNormalizationCoef;
+uniform vec2 normCoordToTexCoordCoefs;
 
 uniform sampler2D tex;
 in vec3 position;
@@ -162,15 +167,27 @@ void main()
     const vec3 viewDir = calcViewDir();
     const vec3 zenith = vec3(0,0,1);
 
-    const vec3 imageRightDir = normalize(cross(imageCenterDir, zenith));
-    const vec3 imageUpDir = cross(imageRightDir, imageCenterDir);
+    const vec3 imageRightDir = normalize(cross(imageCenterDir, imageUpDir));
 
-    const float R = acos(clamp(dot(viewDir, imageCenterDir), -1., 1.));
-    const float angle = atan(dot(viewDir, imageUpDir), dot(viewDir, imageRightDir)) - imageRoll;
-    const vec2 centeredTexCoord = tan(R)/(2*tan(imageFoV/2)) * vec2(cos(angle), sin(angle));
-    const vec4 texColor = texture(tex, 0.5 + centeredTexCoord);
+    float viewImageCenterDot = dot(viewDir, imageCenterDir);
+    float viewImageCenterCross = length(cross(viewDir, imageCenterDir));
+    float angle = atan(dot(viewDir, imageUpDir), dot(viewDir, imageRightDir));
+    // Undistorted distance
+    float ru = distNormalizationCoef * tan(atan(viewImageCenterCross,viewImageCenterDot));
 
-    color = R>PI/2 || abs(centeredTexCoord.s)>0.5 || abs(centeredTexCoord.t)>0.5 ? vec4(0) : vec4(texColor.rgb, opacity);
+    float ru2 = ru*ru;
+    float ru3 = ru2*ru;
+    float ru4 = ru2*ru2;
+    float a = distortionTerm1, b = distortionTerm2, c = distortionTerm3;
+    float distortedR = 0.;
+    distortedR = ru*(a*ru3+b*ru2+c*ru+1-a-b-c);
+
+    vec2 centeredTexCoord = normCoordToTexCoordCoefs * (distortedR * vec2(cos(angle), sin(angle)) + imageCenterShift);
+
+    const vec4 texColor = texture(tex, 0.5 + 0.5 * centeredTexCoord);
+    bool oppositeToImgDir = viewImageCenterDot < 0.;
+    bool validTexPoint = !oppositeToImgDir && abs(centeredTexCoord.s) <= 1 && abs(centeredTexCoord.t) <= 1;
+    color = validTexPoint ? vec4(texColor.rgb, opacity) : vec4(0);
 
     if(showHorizon)
     {
@@ -302,13 +319,25 @@ void ImageCanvas::paintGL()
     const auto camPitch=glm::rotate(tools_->cameraPitch(), glm::vec3(0,-1,0));
     displayProgram_.setUniformValue("cameraRotation", toQMatrix(camYaw*camPitch));
     displayProgram_.setUniformValue("showHorizon", tools_->horizonLineEnabled());
+
     for(const auto& imageTex : imageTextures_)
     {
         imageTex.second->bind();
+        const float W = imageTex.second->width();
+        const float H = imageTex.second->height();
+        const float minSize = std::min(W,H);
+        const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTex.first);
+        displayProgram_.setUniformValue("distNormalizationCoef",
+                                        float(1. / (std::tan(imageSmallerSideFoV / 2.))));
+        displayProgram_.setUniformValue("normCoordToTexCoordCoefs", (minSize-1) * QVector2D(1./W,1./H));
+        displayProgram_.setUniformValue("imageCenterShift", 2. / (minSize-1) * tools_->imageCenterShift(imageTex.first));
+        displayProgram_.setUniformValue("distortionTerm1", tools_->distortionA(imageTex.first));
+        displayProgram_.setUniformValue("distortionTerm2", tools_->distortionB(imageTex.first));
+        displayProgram_.setUniformValue("distortionTerm3", tools_->distortionC(imageTex.first));
+
         // TODO: get a handle for the image and use it to prevent map search for each uniform
-        displayProgram_.setUniformValue("imageFoV", tools_->imageFoV(imageTex.first));
         displayProgram_.setUniformValue("imageCenterDir", tools_->imageCenterDir(imageTex.first));
-        displayProgram_.setUniformValue("imageRoll", tools_->imageRoll(imageTex.first));
+        displayProgram_.setUniformValue("imageUpDir", tools_->imageUpDir(imageTex.first));
         displayProgram_.setUniformValue("opacity", tools_->opacity(imageTex.first));
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }

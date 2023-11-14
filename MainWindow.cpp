@@ -54,19 +54,51 @@ Project parseProject(QWidget* parent, QString const& filePath)
             auto& img = project.perImageData.back();
 
             bool ok = false;
-            if(line.startsWith(" horizontalFoV "))
+            if(line.startsWith(" smallerSideFoV "))
             {
-                img.horizontalFoV = line.mid(sizeof " horizontalFoV " - 1).toDouble(&ok);
+                img.smallerSideFoV = line.mid(sizeof " smallerSideFoV " - 1).toDouble(&ok);
                 if(!ok)
-                    throw std::runtime_error(QString("Bad horizontalFoV entry for file %1 at line %2")
+                    throw std::runtime_error(QString("Bad smallerSideFoV entry for file %1 at line %2")
                                                  .arg(project.filePaths.back()).arg(lineNum).toStdString());
                 continue;
             }
-            if(line.startsWith(" verticalFoV "))
+            if(line.startsWith(" distortionA "))
             {
-                img.verticalFoV = line.mid(sizeof " verticalFoV " - 1).toDouble(&ok);
+                img.distortionA = line.mid(sizeof " distortionA " - 1).toDouble(&ok);
                 if(!ok)
-                    throw std::runtime_error(QString("Bad verticalFoV entry for file %1 at line %2")
+                    throw std::runtime_error(QString("Bad distortionA entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" distortionB "))
+            {
+                img.distortionB = line.mid(sizeof " distortionB " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad distortionB entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" distortionC "))
+            {
+                img.distortionC = line.mid(sizeof " distortionC " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad distortionC entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" imageCenterShiftX "))
+            {
+                img.imageCenterShiftX = line.mid(sizeof " imageCenterShiftX " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad imageCenterShiftX entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
+            if(line.startsWith(" imageCenterShiftY "))
+            {
+                img.imageCenterShiftY = line.mid(sizeof " imageCenterShiftY " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad imageCenterShiftY entry for file %1 at line %2")
                                                  .arg(project.filePaths.back()).arg(lineNum).toStdString());
                 continue;
             }
