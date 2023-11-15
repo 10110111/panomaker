@@ -6,6 +6,7 @@
 #include <glm/gtx/transform.hpp>
 #include <QFile>
 #include <QDebug>
+#include <QTimer>
 #include <QTextStream>
 #include <QMessageBox>
 #include "DockScrollArea.hpp"
@@ -177,6 +178,8 @@ void ToolsWidget::onFileSelected(QString const& filePath)
     }
 
     selectedFilePath_ = filePath;
+    fileWasJustSelected_ = true;
+    QTimer::singleShot(300, [this]{ fileWasJustSelected_ = false; emit settingChanged(); });
 
     const auto& data = dataIt->second;
     {

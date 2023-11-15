@@ -101,6 +101,7 @@ uniform float distortionTerm3;
 uniform vec2 imageCenterShift;
 uniform float distNormalizationCoef;
 uniform vec2 normCoordToTexCoordCoefs;
+uniform bool markImageAsJustSelected;
 
 uniform sampler2D tex;
 in vec3 position;
@@ -188,6 +189,11 @@ void main()
     bool oppositeToImgDir = viewImageCenterDot < 0.;
     bool validTexPoint = !oppositeToImgDir && abs(centeredTexCoord.s) <= 1 && abs(centeredTexCoord.t) <= 1;
     color = validTexPoint ? vec4(texColor.rgb, opacity) : vec4(0);
+
+    if(markImageAsJustSelected && validTexPoint)
+    {
+            color *= 1.3;
+    }
 
     if(showHorizon)
     {
@@ -346,6 +352,7 @@ void ImageCanvas::paintGL()
         displayProgram_.setUniformValue("distortionTerm1", tools_->distortionA(imageTexIt->first));
         displayProgram_.setUniformValue("distortionTerm2", tools_->distortionB(imageTexIt->first));
         displayProgram_.setUniformValue("distortionTerm3", tools_->distortionC(imageTexIt->first));
+        displayProgram_.setUniformValue("markImageAsJustSelected", tools_->fileWasJustSelected() && imageTexIt==selectedIt);
 
         // TODO: get a handle for the image and use it to prevent map search for each uniform
         displayProgram_.setUniformValue("imageCenterDir", tools_->imageCenterDir(imageTexIt->first));

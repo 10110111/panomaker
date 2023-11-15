@@ -55,6 +55,7 @@ public:
     void setImageProps(QStringList const& filePaths, std::vector<ImageSettings> const& props);
     bool saveProject(QString const& path) const;
     bool projectNeedsSaving() const { return projectChanged_; }
+    bool fileWasJustSelected() const { return fileWasJustSelected_; }
 
 signals:
     void settingChanged();
@@ -84,5 +85,6 @@ private:
     QCheckBox* horizonLine_=nullptr;
     std::map<QString, ImageSettings> perFileData_;
     QString selectedFilePath_;
+    bool fileWasJustSelected_ = false;
     bool projectChanged_ = false;
 };
