@@ -6,6 +6,7 @@
 #include <QFileSystemWatcher>
 
 class QListWidget;
+class QListWidgetItem;
 class FileList : public QDockWidget
 {
     Q_OBJECT
@@ -16,7 +17,9 @@ public:
     void addFiles(QStringList const& files);
 signals:
     void fileSelected(QString const& filename);
+    void fileClicked(QString const& filename);
 private:
+    void onItemClicked(QListWidgetItem* item);
     void onItemSelected();
     int currentItemRow() const;
 private:

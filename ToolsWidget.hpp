@@ -60,10 +60,13 @@ public:
 signals:
     void settingChanged();
     void projectChanged();
+    void fileClicked(QString const& filePath);
 
 private:
+    void onFileClicked(QString const& filePath);
     void onFileSelected(QString const& filePath);
     void populatePerFileData();
+    void markJustSelectedFile();
     void setImageProp(double ImageSettings::* prop, double value);
     void setImagePropsEnabled(bool enable);
 

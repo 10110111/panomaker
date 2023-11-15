@@ -26,6 +26,7 @@ FileList::FileList(QWidget* parent)
     layout->addWidget(list_);
 
     connect(list_, &QListWidget::itemSelectionChanged, this, &FileList::onItemSelected);
+    connect(list_, &QListWidget::itemClicked, this, &FileList::onItemClicked);
 }
 
 void FileList::addFiles(QStringList const& files)
@@ -36,6 +37,11 @@ void FileList::addFiles(QStringList const& files)
         item->setData(FilePathRole, file);
         list_->addItem(item);
     }
+}
+
+void FileList::onItemClicked(QListWidgetItem*const item)
+{
+        emit fileClicked(item->data(FilePathRole).toString());
 }
 
 void FileList::onItemSelected()

@@ -99,6 +99,7 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     setImagePropsEnabled(false);
 
     connect(fileList_, &FileList::fileSelected, this, &ToolsWidget::onFileSelected);
+    connect(fileList_, &FileList::fileClicked, this, &ToolsWidget::onFileClicked);
     populatePerFileData();
 }
 
@@ -166,6 +167,12 @@ QStringList ToolsWidget::filePaths() const
     return fileList_->filePaths();
 }
 
+void ToolsWidget::markJustSelectedFile()
+{
+    fileWasJustSelected_ = true;
+    QTimer::singleShot(300, [this]{ fileWasJustSelected_ = false; emit settingChanged(); });
+}
+
 void ToolsWidget::onFileSelected(QString const& filePath)
 {
     const auto dataIt = perFileData_.find(filePath);
@@ -178,8 +185,7 @@ void ToolsWidget::onFileSelected(QString const& filePath)
     }
 
     selectedFilePath_ = filePath;
-    fileWasJustSelected_ = true;
-    QTimer::singleShot(300, [this]{ fileWasJustSelected_ = false; emit settingChanged(); });
+    markJustSelectedFile();
 
     const auto& data = dataIt->second;
     {
@@ -206,6 +212,16 @@ void ToolsWidget::onFileSelected(QString const& filePath)
     }
     setImagePropsEnabled(true);
     emit settingChanged();
+}
+
+void ToolsWidget::onFileClicked(QString const& filePath)
+{
+    const auto currentFilePath = fileList_->currentFilePath();
+    if(currentFilePath == filePath)
+    {
+        markJustSelectedFile();
+        emit settingChanged();
+    }
 }
 
 void ToolsWidget::populatePerFileData()
