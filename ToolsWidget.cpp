@@ -8,6 +8,7 @@
 #include <QDebug>
 #include <QTextStream>
 #include <QMessageBox>
+#include "DockScrollArea.hpp"
 #include "Manipulator.hpp"
 #include "FileList.hpp"
 
@@ -37,9 +38,13 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     , fileList_(fileList)
 {
     const auto mainWidget=new QWidget(this);
+    const auto scrollArea=new DockScrollArea;
+    scrollArea->setWidgetResizable(true);
+    scrollArea->setFrameStyle(QFrame::Plain);
+    scrollArea->setWidget(mainWidget);
     const auto layout=new QVBoxLayout;
     mainWidget->setLayout(layout);
-    setWidget(mainWidget);
+    setWidget(scrollArea);
 
     centerElevation_ = addManipulator(layout, tr("Center &elevation"),   -90,  90,  0, 3, u8"\u00b0");
     connect(centerElevation_, &Manipulator::valueChanged, this, [this](const double v)
