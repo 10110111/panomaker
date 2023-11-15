@@ -202,8 +202,11 @@ void ToolsWidget::onFileSelected(QString const& filePath)
     {
         qWarning() << "An unknown file was selected:" << filePath;
         setImagePropsEnabled(false);
+        selectedFilePath_ = QString();
         return;
     }
+
+    selectedFilePath_ = filePath;
 
     const auto& data = dataIt->second;
     {
@@ -229,6 +232,7 @@ void ToolsWidget::onFileSelected(QString const& filePath)
         opacity_->setValue(data.opacity);
     }
     setImagePropsEnabled(true);
+    emit settingChanged();
 }
 
 void ToolsWidget::populatePerFileData()

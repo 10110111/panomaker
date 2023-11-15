@@ -320,25 +320,37 @@ void ImageCanvas::paintGL()
     displayProgram_.setUniformValue("cameraRotation", toQMatrix(camYaw*camPitch));
     displayProgram_.setUniformValue("showHorizon", tools_->horizonLineEnabled());
 
-    for(const auto& imageTex : imageTextures_)
+    // Make sure the selected image is displayed the last
+    const auto& selectedPath = tools_->selectedFilePath();
+    const auto selectedIt = imageTextures_.find(selectedPath);
+    std::vector<decltype(imageTextures_.begin())> iterators;
+    for(auto it = imageTextures_.begin(); it != imageTextures_.end(); ++it)
     {
-        imageTex.second->bind();
-        const float W = imageTex.second->width();
-        const float H = imageTex.second->height();
+            if(it == selectedIt) continue;
+            iterators.push_back(it);
+    }
+    if(selectedIt != imageTextures_.end())
+            iterators.push_back(selectedIt);
+
+    for(const auto& imageTexIt : iterators)
+    {
+        imageTexIt->second->bind();
+        const float W = imageTexIt->second->width();
+        const float H = imageTexIt->second->height();
         const float minSize = std::min(W,H);
-        const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTex.first);
+        const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTexIt->first);
         displayProgram_.setUniformValue("distNormalizationCoef",
                                         float(1. / (std::tan(imageSmallerSideFoV / 2.))));
         displayProgram_.setUniformValue("normCoordToTexCoordCoefs", (minSize-1) * QVector2D(1./W,1./H));
-        displayProgram_.setUniformValue("imageCenterShift", 2. / (minSize-1) * tools_->imageCenterShift(imageTex.first));
-        displayProgram_.setUniformValue("distortionTerm1", tools_->distortionA(imageTex.first));
-        displayProgram_.setUniformValue("distortionTerm2", tools_->distortionB(imageTex.first));
-        displayProgram_.setUniformValue("distortionTerm3", tools_->distortionC(imageTex.first));
+        displayProgram_.setUniformValue("imageCenterShift", 2. / (minSize-1) * tools_->imageCenterShift(imageTexIt->first));
+        displayProgram_.setUniformValue("distortionTerm1", tools_->distortionA(imageTexIt->first));
+        displayProgram_.setUniformValue("distortionTerm2", tools_->distortionB(imageTexIt->first));
+        displayProgram_.setUniformValue("distortionTerm3", tools_->distortionC(imageTexIt->first));
 
         // TODO: get a handle for the image and use it to prevent map search for each uniform
-        displayProgram_.setUniformValue("imageCenterDir", tools_->imageCenterDir(imageTex.first));
-        displayProgram_.setUniformValue("imageUpDir", tools_->imageUpDir(imageTex.first));
-        displayProgram_.setUniformValue("opacity", tools_->opacity(imageTex.first));
+        displayProgram_.setUniformValue("imageCenterDir", tools_->imageCenterDir(imageTexIt->first));
+        displayProgram_.setUniformValue("imageUpDir", tools_->imageUpDir(imageTexIt->first));
+        displayProgram_.setUniformValue("opacity", tools_->opacity(imageTexIt->first));
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 

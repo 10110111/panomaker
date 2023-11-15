@@ -31,6 +31,7 @@ public:
 public:
     ToolsWidget(FileList* fileList, QWidget* parent=nullptr);
     QStringList filePaths() const;
+    QString selectedFilePath() const { return selectedFilePath_; }
     float imageSmallerSideFoV(QString const& filePath) const;
     QVector3D imageCenterDir(QString const& filePath) const;
     QVector3D imageUpDir(QString const& filePath) const;
@@ -82,5 +83,6 @@ private:
     Manipulator* imageCenterShiftY_=nullptr;
     QCheckBox* horizonLine_=nullptr;
     std::map<QString, ImageSettings> perFileData_;
+    QString selectedFilePath_;
     bool projectChanged_ = false;
 };
