@@ -48,38 +48,23 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
 
     centerElevation_ = addManipulator(layout, tr("Center &elevation"),   -90,  90,  0, 3, u8"\u00b0");
     connect(centerElevation_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::centerElevation, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::centerElevation, v); });
 
     centerAzimuth_ = addManipulator(layout, tr("Center &azimuth"),  -180, 180,  0, 3, u8"\u00b0");
     connect(centerAzimuth_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::centerAzimuth, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::centerAzimuth, v); });
 
     imageRoll_ = addManipulator(layout, tr("Image &roll"),  -180, 180,  0, 3, u8"\u00b0");
     connect(imageRoll_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::imageRoll, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::imageRoll, v); });
 
     smallerSideFoV_ = addManipulator(layout, tr("Smaller side &FoV"), 0, 179.999, 70, 3, u8"\u00b0");
     connect(smallerSideFoV_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::smallerSideFoV, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::smallerSideFoV, v); });
 
     opacity_ = addManipulator(layout, tr("&Opacity"), 0, 1, 0, 2);
     connect(opacity_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::opacity, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::opacity, v); });
 
     zoomFactor_ = addManipulator(layout, tr("&Zoom factor"), 1, 100, 1, 2, "", true);
     connect(zoomFactor_, &Manipulator::valueChanged, this, &ToolsWidget::settingChanged);
@@ -91,34 +76,19 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
 
     distortionA_ = addManipulator(layout, tr("Distortion &a"), -1,1, 0, 7, u8"\u00b0");
     connect(distortionA_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::distortionA, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::distortionA, v); });
     distortionB_ = addManipulator(layout, tr("Distortion &b"), -1,1, 0, 7, u8"\u00b0");
     connect(distortionB_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::distortionB, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::distortionB, v); });
     distortionC_ = addManipulator(layout, tr("Distortion &c"), -1,1, 0, 7, u8"\u00b0");
     connect(distortionC_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::distortionC, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::distortionC, v); });
     imageCenterShiftX_ = addManipulator(layout, tr("Center shift &X"), -500,500, 0, 3, " px");
     connect(imageCenterShiftX_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::imageCenterShiftX, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::imageCenterShiftX, v); });
     imageCenterShiftY_ = addManipulator(layout, tr("Center shift &Y"), -500,500, 0, 3, " px");
     connect(imageCenterShiftY_, &Manipulator::valueChanged, this, [this](const double v)
-            {
-                setImageProp(&ImageSettings::imageCenterShiftY, v);
-                emit settingChanged();
-            });
+            { setImageProp(&ImageSettings::imageCenterShiftY, v); });
 
     horizonLine_ = new QCheckBox(tr("Show &horizon line"));
     connect(horizonLine_, &QCheckBox::stateChanged, this, &ToolsWidget::settingChanged);
@@ -263,6 +233,7 @@ void ToolsWidget::setImageProp(double ImageSettings::*const prop, const double v
 
     projectChanged_ = true;
     emit projectChanged();
+    emit settingChanged();
 }
 
 float ToolsWidget::distortionA(QString const& filePath) const
