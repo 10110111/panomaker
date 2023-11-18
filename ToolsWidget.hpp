@@ -16,16 +16,16 @@ public:
     struct ImageSettings
     {
         // All angles in degrees
-        double smallerSideFoV;
-        double distortionA;
-        double distortionB;
-        double distortionC;
-        double imageCenterShiftX;
-        double imageCenterShiftY;
-        double centerElevation;
-        double centerAzimuth;
-        double imageRoll;
-        double opacity;
+        double smallerSideFoV = 70;
+        double distortionA = 0;
+        double distortionB = 0;
+        double distortionC = 0;
+        double imageCenterShiftX = 0;
+        double imageCenterShiftY = 0;
+        double centerElevation = 0;
+        double centerAzimuth = 0;
+        double imageRoll = 0;
+        double opacity = 1;
     };
 
 public:

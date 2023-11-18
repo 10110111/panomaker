@@ -229,9 +229,7 @@ void ToolsWidget::populatePerFileData()
     perFileData_.clear();
     for(const auto& file : fileList_->filePaths())
     {
-        ImageSettings settings{};
-        settings.smallerSideFoV = 70; // FIXME: take the value (and the distortion values) from lensfun
-        settings.opacity = 1;
+        ImageSettings settings;
         perFileData_.emplace(file, settings);
     }
 }
