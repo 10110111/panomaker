@@ -63,6 +63,10 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     connect(smallerSideFoV_, &Manipulator::valueChanged, this, [this](const double v)
             { setImageProp(&ImageSettings::smallerSideFoV, v); });
 
+    brightness_ = addManipulator(layout, tr("Brigh&tness"), 0, 10, 0, 2);
+    connect(brightness_, &Manipulator::valueChanged, this, [this](const double v)
+            { setImageProp(&ImageSettings::brightness, v); });
+
     opacity_ = addManipulator(layout, tr("&Opacity"), 0, 1, 0, 2);
     connect(opacity_, &Manipulator::valueChanged, this, [this](const double v)
             { setImageProp(&ImageSettings::opacity, v); });
@@ -135,6 +139,7 @@ bool ToolsWidget::saveProject(QString const& path) const
                    << " centerElevation " << data.second.centerElevation << "\n"
                    << " centerAzimuth " << data.second.centerAzimuth << "\n"
                    << " imageRoll " << data.second.imageRoll << "\n"
+                   << " brightness " << data.second.brightness << "\n"
                    << " opacity " << data.second.opacity << "\n";
         }
     }
@@ -159,6 +164,7 @@ void ToolsWidget::setImagePropsEnabled(const bool enable)
     distortionC_->setEnabled(enable);
     imageCenterShiftX_->setEnabled(enable);
     imageCenterShiftY_->setEnabled(enable);
+    brightness_->setEnabled(enable);
     opacity_->setEnabled(enable);
 }
 
@@ -199,6 +205,7 @@ void ToolsWidget::onFileSelected(QString const& filePath)
         QSignalBlocker bICSX(imageCenterShiftX_);
         QSignalBlocker bICSY(imageCenterShiftY_);
         QSignalBlocker bO(opacity_);
+        QSignalBlocker bB(brightness_);
         centerElevation_->setValue(data.centerElevation);
         centerAzimuth_->setValue(data.centerAzimuth);
         imageRoll_->setValue(data.imageRoll);
@@ -209,6 +216,7 @@ void ToolsWidget::onFileSelected(QString const& filePath)
         imageCenterShiftX_->setValue(data.imageCenterShiftX);
         imageCenterShiftY_->setValue(data.imageCenterShiftY);
         opacity_->setValue(data.opacity);
+        brightness_->setValue(data.brightness);
     }
     setImagePropsEnabled(true);
     emit settingChanged();
@@ -319,6 +327,12 @@ float ToolsWidget::opacity(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "opacity", 0);
     return data.opacity;
+}
+
+float ToolsWidget::brightness(QString const& filePath) const
+{
+    GET_IMAGE_DATA(filePath, "brightness", 0);
+    return data.brightness;
 }
 
 void ToolsWidget::setCameraPitch(const double pitch)

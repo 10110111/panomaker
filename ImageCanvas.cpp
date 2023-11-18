@@ -104,6 +104,7 @@ uniform vec2 normCoordToTexCoordCoefs;
 uniform bool markImageAsJustSelected;
 
 uniform sampler2D tex;
+uniform float brightness;
 in vec3 position;
 out vec4 color;
 
@@ -163,6 +164,38 @@ vec3 calcViewDir()
     return vec3(0);
 }
 
+float srgbToLinear(float srgb)
+{
+	float s = step(float(0.04045), srgb);
+	float d = 1. - s;
+	return s * pow((srgb+0.055)/1.055, float(2.4)) +
+	       d * srgb/12.92;
+}
+
+float linearToSRGB(float lin)
+{
+	float s = step(float(0.0031308), lin);
+	float d = 1. - s;
+	return s * (1.055*pow(lin, float(1./2.4))-0.055) +
+	       d *  12.92*lin;
+}
+
+vec3 srgbToLinear(vec3 srgb)
+{
+	vec3 s = step(vec3(0.04045), srgb);
+	vec3 d = vec3(1) - s;
+	return s * pow((srgb+0.055)/1.055, vec3(2.4)) +
+	       d * srgb/12.92;
+}
+
+vec3 linearToSRGB(vec3 lin)
+{
+	vec3 s = step(vec3(0.0031308), lin);
+	vec3 d = vec3(1) - s;
+	return s * (1.055*pow(lin, vec3(1./2.4))-0.055) +
+	       d *  12.92*lin;
+}
+
 void main()
 {
     const vec3 viewDir = calcViewDir();
@@ -189,6 +222,7 @@ void main()
     bool oppositeToImgDir = viewImageCenterDot < 0.;
     bool validTexPoint = !oppositeToImgDir && abs(centeredTexCoord.s) <= 1 && abs(centeredTexCoord.t) <= 1;
     color = validTexPoint ? vec4(texColor.rgb, opacity) : vec4(0);
+    color.rgb = linearToSRGB(brightness*srgbToLinear(color.rgb));
 
     if(markImageAsJustSelected && validTexPoint)
     {
@@ -357,6 +391,7 @@ void ImageCanvas::paintGL()
 
         displayProgram_.setUniformValue("imageCenterDir", tools_->imageCenterDir(imageTexIt->first));
         displayProgram_.setUniformValue("imageUpDir", tools_->imageUpDir(imageTexIt->first));
+        displayProgram_.setUniformValue("brightness", tools_->brightness(imageTexIt->first));
         displayProgram_.setUniformValue("opacity", tools_->opacity(imageTexIt->first));
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }

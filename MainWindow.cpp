@@ -126,6 +126,14 @@ Project parseProject(QWidget* parent, QString const& filePath)
                                                  .arg(project.filePaths.back()).arg(lineNum).toStdString());
                 continue;
             }
+            if(line.startsWith(" brightness "))
+            {
+                img.brightness = line.mid(sizeof " brightness " - 1).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Bad brightness entry for file %1 at line %2")
+                                                 .arg(project.filePaths.back()).arg(lineNum).toStdString());
+                continue;
+            }
             if(line.startsWith(" opacity "))
             {
                 img.opacity = line.mid(sizeof " opacity " - 1).toDouble(&ok);

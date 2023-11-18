@@ -26,6 +26,7 @@ public:
         double centerAzimuth = 0;
         double imageRoll = 0;
         double opacity = 1;
+        double brightness = 1;
     };
 
 public:
@@ -37,6 +38,7 @@ public:
     QVector3D imageUpDir(QString const& filePath) const;
     float imageRoll(QString const& filePath) const;
     float opacity(QString const& filePath) const;
+    float brightness(QString const& filePath) const;
 
     float distortionA(QString const& filePath) const;
     float distortionB(QString const& filePath) const;
@@ -77,6 +79,7 @@ private:
     Manipulator* imageRoll_=nullptr;
     Manipulator* smallerSideFoV_=nullptr;
     Manipulator* opacity_=nullptr;
+    Manipulator* brightness_=nullptr;
     Manipulator* zoomFactor_=nullptr;
     Manipulator* cameraYaw_=nullptr;
     Manipulator* cameraPitch_=nullptr;
