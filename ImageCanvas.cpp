@@ -344,6 +344,7 @@ void ImageCanvas::paintGL()
         const float W = imageTexIt->second->width();
         const float H = imageTexIt->second->height();
         const float minSize = std::min(W,H);
+        // TODO: get a handle for the image and use it to prevent map search for each uniform
         const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTexIt->first);
         displayProgram_.setUniformValue("distNormalizationCoef",
                                         float(1. / (std::tan(imageSmallerSideFoV / 2.))));
@@ -354,7 +355,6 @@ void ImageCanvas::paintGL()
         displayProgram_.setUniformValue("distortionTerm3", tools_->distortionC(imageTexIt->first));
         displayProgram_.setUniformValue("markImageAsJustSelected", tools_->fileWasJustSelected() && imageTexIt==selectedIt);
 
-        // TODO: get a handle for the image and use it to prevent map search for each uniform
         displayProgram_.setUniformValue("imageCenterDir", tools_->imageCenterDir(imageTexIt->first));
         displayProgram_.setUniformValue("imageUpDir", tools_->imageUpDir(imageTexIt->first));
         displayProgram_.setUniformValue("opacity", tools_->opacity(imageTexIt->first));
