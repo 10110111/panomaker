@@ -46,6 +46,7 @@ public:
     QVector2D imageCenterShift(QString const& filePath) const;
 
     bool horizonLineEnabled() const { return horizonLine_->isChecked(); }
+    bool textureFilterEnabled() const { return textureFilter_->isChecked(); }
     float zoomFactor() const { return zoomFactor_->value(); }
     float cameraPitch() const { return cameraPitch_->value() * M_PI/180; }
     float cameraYaw() const { return cameraYaw_->value() * M_PI/180; }
@@ -89,6 +90,7 @@ private:
     Manipulator* imageCenterShiftX_=nullptr;
     Manipulator* imageCenterShiftY_=nullptr;
     QCheckBox* horizonLine_=nullptr;
+    QCheckBox* textureFilter_=nullptr;
     std::map<QString, ImageSettings> perFileData_;
     QString selectedFilePath_;
     bool fileWasJustSelected_ = false;

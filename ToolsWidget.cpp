@@ -99,6 +99,11 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     connect(horizonLine_, &QCheckBox::stateChanged, this, &ToolsWidget::settingChanged);
     layout->addWidget(horizonLine_);
 
+    textureFilter_ = new QCheckBox(tr("Texture &filter"));
+    textureFilter_->setChecked(true);
+    connect(textureFilter_, &QCheckBox::stateChanged, this, &ToolsWidget::settingChanged);
+    layout->addWidget(textureFilter_);
+
     layout->addStretch();
     setImagePropsEnabled(false);
 

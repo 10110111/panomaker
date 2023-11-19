@@ -269,7 +269,6 @@ void ImageCanvas::initializeGL()
         const auto [it, _] = imageTextures_.emplace(std::make_pair(files[n], new QOpenGLTexture(img)));
         it->second->bind(0);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
         if(anisotropy > 0)
@@ -375,6 +374,7 @@ void ImageCanvas::paintGL()
     for(const auto& imageTexIt : iterators)
     {
         imageTexIt->second->bind();
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, tools_->textureFilterEnabled() ? GL_LINEAR : GL_NEAREST);
         const float W = imageTexIt->second->width();
         const float H = imageTexIt->second->height();
         const float minSize = std::min(W,H);
