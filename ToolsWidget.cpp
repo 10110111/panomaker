@@ -178,6 +178,11 @@ QStringList ToolsWidget::filePaths() const
     return fileList_->filePaths();
 }
 
+bool ToolsWidget::perImageControlsLinked() const
+{
+    return fileList_->perImageControlsLinked();
+}
+
 void ToolsWidget::markJustSelectedFile()
 {
     fileWasJustSelected_ = true;
@@ -249,21 +254,33 @@ void ToolsWidget::populatePerFileData()
 
 void ToolsWidget::setImageProp(double ImageSettings::*const prop, const double value)
 {
-    const auto filePath = fileList_->currentFilePath();
-    const auto dataIt = perFileData_.find(filePath);
-    if(dataIt == perFileData_.end())
+    const auto set = [this,prop](const auto& dataIt, const double value)
     {
-        qWarning() << "Editing an unknown file:" << filePath;
-        setImagePropsEnabled(false);
-        return;
+        auto& data = dataIt->second;
+        data.*prop = value;
+
+        projectChanged_ = true;
+        emit projectChanged();
+        emit settingChanged();
+    };
+
+    if(perImageControlsLinked())
+    {
+        for(auto& item : perFileData_)
+            set(&item, value);
     }
-
-    auto& data = dataIt->second;
-    data.*prop = value;
-
-    projectChanged_ = true;
-    emit projectChanged();
-    emit settingChanged();
+    else
+    {
+        const auto filePath = fileList_->currentFilePath();
+        const auto dataIt = perFileData_.find(filePath);
+        if(dataIt == perFileData_.end())
+        {
+            qWarning() << "Editing an unknown file:" << filePath;
+            setImagePropsEnabled(false);
+            return;
+        }
+        set(dataIt, value);
+    }
 }
 
 float ToolsWidget::distortionA(QString const& filePath) const

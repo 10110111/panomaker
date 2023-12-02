@@ -44,6 +44,7 @@ public:
     float distortionB(QString const& filePath) const;
     float distortionC(QString const& filePath) const;
     QVector2D imageCenterShift(QString const& filePath) const;
+    bool perImageControlsLinked() const;
 
     bool horizonLineEnabled() const { return horizonLine_->isChecked(); }
     bool textureFilterEnabled() const { return textureFilter_->isChecked(); }

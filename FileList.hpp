@@ -5,6 +5,7 @@
 #include <QDockWidget>
 #include <QFileSystemWatcher>
 
+class QCheckBox;
 class QListWidget;
 class QListWidgetItem;
 class FileList : public QDockWidget
@@ -15,6 +16,7 @@ public:
     QStringList filePaths() const;
     QString currentFilePath() const;
     void addFiles(QStringList const& files);
+    bool perImageControlsLinked() const;
 signals:
     void fileSelected(QString const& filename);
     void fileClicked(QString const& filename);
@@ -23,5 +25,6 @@ private:
     void onItemSelected();
     int currentItemRow() const;
 private:
+    QCheckBox* linkPerImageControlsCB_ = nullptr;
     QListWidget* list_ = nullptr;
 };

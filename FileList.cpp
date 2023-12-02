@@ -1,6 +1,7 @@
 #include "FileList.hpp"
 #include <QDir>
 #include <QDebug>
+#include <QCheckBox>
 #include <QFileInfo>
 #include <QVBoxLayout>
 #include <QListWidget>
@@ -22,11 +23,19 @@ FileList::FileList(QWidget* parent)
     setWidget(holder);
     const auto layout = new QVBoxLayout;
     holder->setLayout(layout);
+    linkPerImageControlsCB_ = new QCheckBox("&Link per-image controls");
+    linkPerImageControlsCB_->setToolTip(tr("If checked, per-image controls will affect all the files simultaneously"));
+    layout->addWidget(linkPerImageControlsCB_);
     list_ = new QListWidget;
     layout->addWidget(list_);
 
     connect(list_, &QListWidget::itemSelectionChanged, this, &FileList::onItemSelected);
     connect(list_, &QListWidget::itemClicked, this, &FileList::onItemClicked);
+}
+
+bool FileList::perImageControlsLinked() const
+{
+        return linkPerImageControlsCB_->isChecked();
 }
 
 void FileList::addFiles(QStringList const& files)
