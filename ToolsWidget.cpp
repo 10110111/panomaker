@@ -79,13 +79,13 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     cameraYaw_ = addManipulator(layout, tr("Camera ya&w"),-180,180, 0, 2, u8"\u00b0");
     connect(cameraYaw_, &Manipulator::valueChanged, this, &ToolsWidget::settingChanged);
 
-    distortionA_ = addManipulator(layout, tr("Distortion &a"), -1,1, 0, 7, u8"\u00b0");
+    distortionA_ = addManipulator(layout, tr("Distortion &a"), -0.1,0.1, 0, 7, u8"\u00b0");
     connect(distortionA_, &Manipulator::valueChanged, this, [this](const double v)
             { setImageProp(&ImageSettings::distortionA, v); });
-    distortionB_ = addManipulator(layout, tr("Distortion &b"), -1,1, 0, 7, u8"\u00b0");
+    distortionB_ = addManipulator(layout, tr("Distortion &b"), -0.1,0.1, 0, 7, u8"\u00b0");
     connect(distortionB_, &Manipulator::valueChanged, this, [this](const double v)
             { setImageProp(&ImageSettings::distortionB, v); });
-    distortionC_ = addManipulator(layout, tr("Distortion &c"), -1,1, 0, 7, u8"\u00b0");
+    distortionC_ = addManipulator(layout, tr("Distortion &c"), -0.1,0.1, 0, 7, u8"\u00b0");
     connect(distortionC_, &Manipulator::valueChanged, this, [this](const double v)
             { setImageProp(&ImageSettings::distortionC, v); });
     imageCenterShiftX_ = addManipulator(layout, tr("Center shift &X"), -500,500, 0, 3, " px");
