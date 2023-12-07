@@ -3,7 +3,6 @@
 #include <memory>
 #include <QString>
 #include <QDockWidget>
-#include <QFileSystemWatcher>
 
 class QCheckBox;
 class QListWidget;
