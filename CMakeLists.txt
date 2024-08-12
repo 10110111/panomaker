@@ -13,6 +13,7 @@ find_package(Qt5 5.12 REQUIRED Core OpenGL)
 
 add_executable(panomaker
                 panomaker.cpp
+                ControlPointList.cpp
                 DockScrollArea.cpp
                 ImageCanvas.cpp
                 ToolsWidget.cpp

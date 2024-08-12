@@ -10,6 +10,7 @@
 #include <QComboBox>
 #include <QTextStream>
 #include <QMessageBox>
+#include "ControlPointList.hpp"
 #include "DockScrollArea.hpp"
 #include "Manipulator.hpp"
 #include "FileList.hpp"
@@ -35,9 +36,10 @@ static Manipulator* addManipulator(QVBoxLayout*const layout,
     return manipulator;
 }
 
-ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
+ToolsWidget::ToolsWidget(FileList* fileList, ControlPointList* cpList, QWidget* parent)
     : QDockWidget(tr("Tools"),parent)
     , fileList_(fileList)
+    , controlPointList_(cpList)
 {
     const auto mainWidget=new QWidget(this);
     const auto scrollArea=new DockScrollArea;
@@ -127,6 +129,8 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     connect(fileList_, &FileList::fileSelected, this, &ToolsWidget::onFileSelected);
     connect(fileList_, &FileList::fileClicked, this, &ToolsWidget::onFileClicked);
     connect(fileList_, &FileList::fileChanged, this, &ToolsWidget::settingChanged);
+    connect(controlPointList_, &ControlPointList::needNewPoint, this, &ToolsWidget::addNewControlPoint);
+    connect(controlPointList_, &ControlPointList::currentPointPosChanged, this, &ToolsWidget::updateCurrentControlPoint);
     populatePerFileData();
 }
 
@@ -164,6 +168,12 @@ bool ToolsWidget::saveProject(QString const& path) const
                    << " imageRoll " << data.second.imageRoll << "\n"
                    << " brightness " << data.second.brightness << "\n"
                    << " opacity " << data.second.opacity << "\n";
+            for(unsigned n = 0; n < data.second.controlPoints.size(); ++n)
+            {
+                stream << " controlPoint[" << n << "] "
+                       << data.second.controlPoints[n].x() << ","
+                       << data.second.controlPoints[n].y() << "\n";
+            }
         }
     }
 
@@ -189,6 +199,7 @@ void ToolsWidget::setImagePropsEnabled(const bool enable)
     imageCenterShiftY_->setEnabled(enable);
     brightness_->setEnabled(enable);
     opacity_->setEnabled(enable);
+    controlPointList_->setEnabled(enable);
 }
 
 QStringList ToolsWidget::filePaths() const
@@ -199,6 +210,13 @@ QStringList ToolsWidget::filePaths() const
 bool ToolsWidget::perImageControlsLinked() const
 {
     return fileList_->perImageControlsLinked();
+}
+
+std::vector<QPointF> const& ToolsWidget::controlPoints(QString const& filePath) const
+{
+    static const std::vector<QPointF> empty;
+    GET_IMAGE_DATA(filePath, "control point", empty);
+    return data.controlPoints;
 }
 
 void ToolsWidget::markJustSelectedFile()
@@ -247,6 +265,8 @@ void ToolsWidget::onFileSelected(QString const& filePath)
         brightness_->setValue(data.brightness);
     }
     setImagePropsEnabled(true);
+
+    controlPointList_->setPoints(data.controlPoints);
     emit settingChanged();
 }
 
@@ -395,4 +415,38 @@ void ToolsWidget::setZoomFactor(const double zoom)
 bool ToolsWidget::fileIsChecked(QString const& filePath) const
 {
     return fileList_->isChecked(filePath);
+}
+
+void ToolsWidget::addNewControlPoint()
+{
+    if(selectedFilePath_.isEmpty())
+    {
+        qWarning() << "New control point requested, but not file is selected";
+        return;
+    }
+
+    for(auto& data : perFileData_)
+        data.second.controlPoints.emplace_back(NAN,NAN);
+
+    const auto dataIt = perFileData_.find(selectedFilePath_);
+    if(dataIt == perFileData_.end())
+    {
+        qWarning() << "Selected file path doesn't exist in per-file data";
+        return;
+    }
+    controlPointList_->setPoints(dataIt->second.controlPoints);
+    projectChanged_ = true;
+    emit projectChanged();
+}
+
+void ToolsWidget::updateCurrentControlPoint(const int currentIndex, QPointF const& pos)
+{
+    const auto dataIt = perFileData_.find(selectedFilePath_);
+    if(dataIt == perFileData_.end())
+    {
+        qWarning() << "Selected file path doesn't exist in per-file data";
+        return;
+    }
+    dataIt->second.controlPoints[currentIndex] = pos;
+    emit settingChanged();
 }

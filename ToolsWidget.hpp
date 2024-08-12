@@ -9,6 +9,7 @@
 #include "Manipulator.hpp"
 
 class FileList;
+class ControlPointList;
 class ToolsWidget : public QDockWidget
 {
     Q_OBJECT
@@ -28,10 +29,11 @@ public:
         double imageRoll = 0;
         double opacity = 1;
         double brightness = 1;
+        std::vector<QPointF> controlPoints;
     };
 
 public:
-    ToolsWidget(FileList* fileList, QWidget* parent=nullptr);
+    ToolsWidget(FileList* fileList, ControlPointList* cpList, QWidget* parent=nullptr);
 
     enum class Projection
     {
@@ -54,6 +56,8 @@ public:
     float distortionC(QString const& filePath) const;
     QVector2D imageCenterShift(QString const& filePath) const;
     bool perImageControlsLinked() const;
+
+    std::vector<QPointF> const& controlPoints(QString const& filePath) const;
 
     bool horizonLineEnabled() const { return horizonLine_->isChecked(); }
     bool textureFilterEnabled() const { return textureFilter_->isChecked(); }
@@ -85,9 +89,12 @@ private:
     void markJustSelectedFile();
     void setImageProp(double ImageSettings::* prop, double value);
     void setImagePropsEnabled(bool enable);
+    void addNewControlPoint();
+    void updateCurrentControlPoint(int currentIndex, QPointF const&);
 
 private:
     FileList* fileList_=nullptr;
+    ControlPointList* controlPointList_=nullptr;
     Manipulator* centerElevation_=nullptr;
     Manipulator* centerAzimuth_=nullptr;
     Manipulator* imageRoll_=nullptr;

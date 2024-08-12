@@ -8,6 +8,7 @@
 #include <QOpenGLTexture>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLFunctions_3_3_Core>
+#include <glm/glm.hpp>
 #include "ToolsWidget.hpp"
 
 class ImageCanvas : public QOpenGLWidget, public QOpenGLFunctions_3_3_Core
@@ -20,6 +21,7 @@ public:
 
 signals:
     void warning(QString const&);
+    void pointMarked(QPointF const&);
 protected:
     void keyPressEvent(QKeyEvent* event) override;
     void mouseMoveEvent(QMouseEvent* event) override;
@@ -40,10 +42,17 @@ private:
     void setupBuffers();
     void setupShaders();
     void setDragMode(DragMode mode, int x=0, int y=0) { dragMode_=mode; prevMouseX_=x; prevMouseY_=y; }
+    QPointF screenPosToCurrentImagePos(QPointF const& pos) const;
+    QPointF imagePosToScreenNDCPos(QString const& filePath, QPointF const& posInImage) const;
+    glm::vec3 imagePosToViewDir(QString const& filePath, QPointF const& posInImage) const;
+    glm::vec3 calcViewDir(QPointF const& position) const;
+    glm::vec2 viewDirToScreenNDC(glm::vec3 const& viewDir) const;
 
 private:
     std::map<QString, std::unique_ptr<QOpenGLTexture>> imageTextures_;
     GLuint vao_=0;
     GLuint vbo_=0;
     QOpenGLShaderProgram displayProgram_;
+    QOpenGLShaderProgram controlPointMarkerProgram_;
+    std::unique_ptr<QOpenGLTexture> controlPointMarkerTexture_;
 };

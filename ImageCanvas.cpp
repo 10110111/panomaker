@@ -1,15 +1,20 @@
 #include "ImageCanvas.hpp"
 #include <cmath>
 #include <cstring>
-#include <glm/glm.hpp>
 #include <glm/gtx/transform.hpp>
 #include <QDebug>
 #include <QPainter>
 #include <QMatrix3x3>
+#include <QMatrix4x4>
 #include <QMouseEvent>
 #include <QMessageBox>
 #include <QImageReader>
 #include "timing.hpp"
+
+static inline float texCoordToUnitRange(const float texCoord, const float texSize)
+{
+    return (texSize*texCoord-0.5)/(texSize-1);
+}
 
 static QPoint position(QMouseEvent* event)
 {
@@ -21,6 +26,8 @@ static QPoint position(QMouseEvent* event)
 }
 
 inline QMatrix3x3 toQMatrix(glm::mat3 const& m) { return QMatrix3x3(&transpose(m)[0][0]); }
+inline glm::vec3 toVec(QVector3D const& v) { return {v.x(), v.y(), v.z()}; }
+inline glm::vec2 toVec(QVector2D const& v) { return {v.x(), v.y()}; }
 
 constexpr int OPENGL_MAJOR_VERSION=3;
 constexpr int OPENGL_MINOR_VERSION=3;
@@ -31,6 +38,25 @@ static QSurfaceFormat makeFormat()
     format.setProfile(QSurfaceFormat::CoreProfile);
     return format;
 }
+
+static float invertDistortion(const float distortedR, float ruMax,
+                               const float a, const float b, const float c)
+{
+    float ruMin = 0;
+    for(int n = 0; n < 24 && ruMin != ruMax; ++n)
+    {
+        const float ru = (ruMin + ruMax) / 2;
+        const float ru2 = ru*ru;
+        const float ru3 = ru2*ru;
+        const auto rdCurr = ru*(a*ru3+b*ru2+c*ru+1-a-b-c);
+        if(rdCurr < distortedR)
+            ruMin = ru;
+        else
+            ruMax = ru;
+    }
+    return (ruMin + ruMax) / 2;
+}
+
 
 ImageCanvas::ImageCanvas(ToolsWidget* tools, QWidget* parent)
     : QOpenGLWidget(parent)
@@ -244,6 +270,41 @@ void main()
                                         tr("Failed to link %1:\n%2").arg("display shader program").arg(displayProgram_.log()));
 
     }
+    {
+        const char*const vertSrc = 1+R"(
+#version 330
+in vec4 vertex;
+out vec2 texCoord;
+uniform mat4 mvp;
+void main()
+{
+    texCoord=vertex.xy*0.5+0.5;
+    gl_Position=(mvp*vertex);
+}
+)";
+        if(!controlPointMarkerProgram_.addShaderFromSourceCode(QOpenGLShader::Vertex, vertSrc))
+           QMessageBox::critical(this, tr("Shader compile failure"),
+                                 tr("Failed to compile %1:\n%2").arg("control point marker vertex shader").arg(controlPointMarkerProgram_.log()));
+        const char*const fragSrc = 1+R"(
+#version 330
+
+uniform sampler2D tex;
+in vec2 texCoord;
+out vec4 color;
+
+void main()
+{
+    color = texture(tex, texCoord);
+}
+)";
+        if(!controlPointMarkerProgram_.addShaderFromSourceCode(QOpenGLShader::Fragment, fragSrc))
+           QMessageBox::critical(this, tr("Error compiling shader"),
+                                 tr("Failed to compile %1:\n%2").arg("control point marker fragment shader").arg(controlPointMarkerProgram_.log()));
+        if(!controlPointMarkerProgram_.link())
+            throw QMessageBox::critical(this, tr("Error linking shader program"),
+                                        tr("Failed to link %1:\n%2").arg("control point marker shader program").arg(controlPointMarkerProgram_.log()));
+
+    }
 }
 
 void ImageCanvas::initializeGL()
@@ -273,6 +334,14 @@ void ImageCanvas::initializeGL()
         if(anisotropy > 0)
             glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAX_ANISOTROPY_EXT, anisotropy);
     }
+
+    const QImage markerImg("marker.png");
+    controlPointMarkerTexture_.reset(new QOpenGLTexture(markerImg));
+    controlPointMarkerTexture_->bind(0);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    controlPointMarkerTexture_->release();
 
     setupShaders();
 }
@@ -319,7 +388,19 @@ void ImageCanvas::mouseMoveEvent(QMouseEvent*const event)
 void ImageCanvas::mousePressEvent(QMouseEvent*const event)
 {
     const auto pos = position(event);
-    setDragMode(DragMode::Camera, pos.x(), pos.y());
+    switch(event->button())
+    {
+    case Qt::LeftButton:
+        setDragMode(DragMode::Camera, pos.x(), pos.y());
+        break;
+    case Qt::RightButton:
+    {
+        emit pointMarked(screenPosToCurrentImagePos(pos));
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 void ImageCanvas::mouseReleaseEvent(QMouseEvent*)
@@ -374,6 +455,7 @@ void ImageCanvas::paintGL()
     {
         if(!tools_->fileIsChecked(imageTexIt->first))
             continue;
+
         imageTexIt->second->bind();
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, tools_->textureFilterEnabled() ? GL_LINEAR : GL_NEAREST);
         const float W = imageTexIt->second->width();
@@ -398,6 +480,220 @@ void ImageCanvas::paintGL()
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
+    if(selectedIt != imageTextures_.end() && tools_->fileIsChecked(selectedIt->first))
+    {
+        const auto& controlPoints = tools_->controlPoints(selectedIt->first);
+        for(const auto& imagePos : controlPoints)
+        {
+            if(std::isnan(imagePos.x()) || std::isnan(imagePos.y()))
+                continue;
+            controlPointMarkerProgram_.bind();
+            glActiveTexture(GL_TEXTURE1);
+            controlPointMarkerTexture_->bind();
+            controlPointMarkerProgram_.setUniformValue("tex", 1);
+            const auto ndcPos = imagePosToScreenNDCPos(selectedIt->first, imagePos);
+            QMatrix4x4 mvp;
+            mvp.translate(ndcPos.x(), ndcPos.y());
+            mvp.scale(float(controlPointMarkerTexture_->width()) / width(),
+                      float(controlPointMarkerTexture_->height()) / height());
+            controlPointMarkerProgram_.setUniformValue("mvp", mvp);
+            glActiveTexture(GL_TEXTURE0);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+        }
+    }
+
     glBindVertexArray(0);
     glDisable(GL_BLEND);
+}
+
+glm::vec3 ImageCanvas::calcViewDir(QPointF const& screenPosition) const
+{
+    constexpr double PI = M_PI;
+    using namespace glm;
+    using namespace std;
+
+    const auto position = vec2(2,-2) * (vec2(screenPosition.x() + 0.5, screenPosition.y() + 0.5) / vec2(width() - 1, height() - 1) - 0.5f);
+    const auto camYaw=rotate(tools_->cameraYaw(), vec3(0,0,1));
+    const auto camPitch=rotate(tools_->cameraPitch(), vec3(0,-1,0));
+    const auto cameraRotation = mat3(camYaw*camPitch);
+    const auto zoomFactor = tools_->zoomFactor();
+    const auto viewportAspectRatio = float(width())/height();
+
+    auto pos = position / zoomFactor;
+    switch(tools_->projection())
+    {
+    case ToolsWidget::Projection::Equirectangular:
+        if(viewportAspectRatio < 2)
+            pos.x *= 0.5*viewportAspectRatio;
+        if(viewportAspectRatio > 2)
+            pos.y /= 0.5*viewportAspectRatio;
+        return cameraRotation*vec3(cos(pos.x*PI)*cos(pos.y*(PI/2)),
+                                   sin(pos.x*PI)*cos(pos.y*(PI/2)),
+                                   sin(pos.y*(PI/2)));
+    case ToolsWidget::Projection::Perspective:
+    {
+        const float horizViewAngle = 120*PI/180;
+        const float camDistToScreen = 0.5 * tan(horizViewAngle);
+        pos.y /= viewportAspectRatio;
+        return cameraRotation * normalize(vec3(-camDistToScreen, pos));
+    }
+    case ToolsWidget::Projection::Fisheye:
+    {
+        const float thetaMax=PI;
+        const float r=length(vec2(pos));
+        const float theta=r*thetaMax;
+        if(theta > thetaMax)
+            return vec3(0);
+        const float phi = PI - atan(pos.x,pos.y);
+        return cameraRotation*vec3(cos(phi)*sin(theta),
+                                   sin(phi)*sin(theta),
+                                            cos(theta));
+    }
+    }
+
+    return vec3(0);
+}
+
+glm::vec2 ImageCanvas::viewDirToScreenNDC(glm::vec3 const& viewDir) const
+{
+    constexpr double PI = M_PI;
+    using namespace glm;
+    using namespace std;
+
+    const auto camYaw=glm::rotate(tools_->cameraYaw(), glm::vec3(0,0,1));
+    const auto camPitch=glm::rotate(tools_->cameraPitch(), glm::vec3(0,-1,0));
+    const auto cameraRotation = glm::mat3(camYaw*camPitch);
+    const auto zoomFactor = tools_->zoomFactor();
+    const auto viewportAspectRatio = float(width())/height();
+
+    vec2 pos = vec2(0);
+    switch(tools_->projection())
+    {
+    case ToolsWidget::Projection::Equirectangular:
+    {
+        const vec3 unrotated = transpose(cameraRotation) * viewDir;
+        float posY = asin(unrotated.z)*(2/PI);
+        float posX = atan(unrotated.y, unrotated.x)/PI;
+        if(viewportAspectRatio < 2)
+            posX /= 0.5*viewportAspectRatio;
+        if(viewportAspectRatio > 2)
+            posY *= 0.5*viewportAspectRatio;
+        pos = vec2(posX,posY);
+        break;
+    }
+    case ToolsWidget::Projection::Perspective:
+    {
+        const float horizViewAngle = 120*PI/180;
+        const float camDistToScreen = 0.5 * tan(horizViewAngle);
+        const vec3 unrotated = transpose(cameraRotation) * viewDir;
+        const vec3 pos3d = unrotated / unrotated.x * -camDistToScreen;
+        const float posX = pos3d.y;
+        const float posY = pos3d.z * viewportAspectRatio;
+        pos = vec2(posX,posY);
+        break;
+    }
+    case ToolsWidget::Projection::Fisheye:
+    {
+        const vec3 unrotated = transpose(cameraRotation) * viewDir;
+        const float thetaMax=PI;
+        const float r = acos(unrotated.z) / thetaMax;
+        if(r>1) return vec3(0);
+        const float phi = atan(unrotated.y, unrotated.x);
+        const float posX = sin(PI - phi);
+        const float posY = cos(PI - phi);
+        pos = r * vec2(posX, posY);
+        break;
+    }
+    }
+
+    pos *= zoomFactor;
+
+    return pos;
+}
+
+QPointF ImageCanvas::screenPosToCurrentImagePos(QPointF const& pos) const
+{
+    using namespace glm;
+
+    const auto& selectedPath = tools_->selectedFilePath();
+    const auto imageTexIt = imageTextures_.find(selectedPath);
+    if(imageTexIt == imageTextures_.end())
+        return QPointF(0,0);
+
+    const float W = imageTexIt->second->width();
+    const float H = imageTexIt->second->height();
+    const vec3 imageCenterDir = toVec(tools_->imageCenterDir(imageTexIt->first));
+    const vec3 imageUpDir = toVec(tools_->imageUpDir(imageTexIt->first));
+    const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTexIt->first);
+    const float distNormalizationCoef = 1. / (std::tan(imageSmallerSideFoV / 2.));
+    const float distortionTerm1 = tools_->distortionA(imageTexIt->first);
+    const float distortionTerm2 = tools_->distortionB(imageTexIt->first);
+    const float distortionTerm3 = tools_->distortionC(imageTexIt->first);
+    const float minSize = std::min(W,H);
+    const vec2 normCoordToTexCoordCoefs = (minSize-1) * vec2(1./W,1./H);
+    const vec2 imageCenterShift = toVec(2. / (minSize-1) * tools_->imageCenterShift(imageTexIt->first));
+
+    const vec3 viewDir = calcViewDir(pos);
+
+    const vec3 imageRightDir = normalize(cross(imageCenterDir, imageUpDir));
+
+    const float viewImageCenterDot = dot(viewDir, imageCenterDir);
+    const float viewImageCenterCross = length(cross(viewDir, imageCenterDir));
+    const float angle = atan(dot(viewDir, imageUpDir), dot(viewDir, imageRightDir));
+    // Undistorted distance
+    const float ru = distNormalizationCoef * tan(atan(viewImageCenterCross,viewImageCenterDot));
+
+    const float ru2 = ru*ru;
+    const float ru3 = ru2*ru;
+    const float a = distortionTerm1, b = distortionTerm2, c = distortionTerm3;
+    const float distortedR = ru*(a*ru3+b*ru2+c*ru+1-a-b-c);
+
+    const vec2 centeredTexCoord = normCoordToTexCoordCoefs * (distortedR * vec2(cos(angle), sin(angle)) + imageCenterShift);
+    const vec2 texCoord = 0.5f + 0.5f * centeredTexCoord;
+
+    const auto texSize = vec2(W,H);
+    const auto result = texCoord*texSize - 0.5f;
+    return {result.x, result.y};
+}
+
+glm::vec3 ImageCanvas::imagePosToViewDir(QString const& filePath, QPointF const& posInImage) const
+{
+    using namespace glm;
+
+    const auto imageTexIt = imageTextures_.find(filePath);
+    if(imageTexIt == imageTextures_.end())
+        return {0,0,0};
+
+    const float W = imageTexIt->second->width();
+    const float H = imageTexIt->second->height();
+    const vec3 imageCenterDir = toVec(tools_->imageCenterDir(imageTexIt->first));
+    const vec3 imageUpDir = toVec(tools_->imageUpDir(imageTexIt->first));
+    const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTexIt->first);
+    const float distNormalizationCoef = 1. / (std::tan(imageSmallerSideFoV / 2.));
+    const float distortionTerm1 = tools_->distortionA(imageTexIt->first);
+    const float distortionTerm2 = tools_->distortionB(imageTexIt->first);
+    const float distortionTerm3 = tools_->distortionC(imageTexIt->first);
+    const float minSize = std::min(W,H);
+    const auto texSize = vec2(W,H);
+    const vec2 normCoordToTexCoordCoefs = (minSize-1) * vec2(1./W,1./H);
+    const vec2 imageCenterShift = toVec(2. / (minSize-1) * tools_->imageCenterShift(imageTexIt->first));
+
+    const vec2 texCoord = (vec2(posInImage.x(), posInImage.y()) + 0.5f) / texSize;
+    const vec2 centeredTexCoord = (texCoord - 0.5f) * 2.f;
+    const vec2 cosSinAngle_times_distortedR = centeredTexCoord / normCoordToTexCoordCoefs - imageCenterShift;
+    const float distortedR = length(cosSinAngle_times_distortedR);
+    const vec2 cosSinAngle = cosSinAngle_times_distortedR / distortedR;
+    const float angle = atan(cosSinAngle.y, cosSinAngle.x);
+    const float ru = invertDistortion(distortedR, 1.3f * hypot(W,H)/min(W,H), distortionTerm1, distortionTerm2, distortionTerm3);
+
+    const float angularDistFromCenter = atan(ru/distNormalizationCoef);
+    const vec3 viewDir = mat3(rotate(angle, -imageCenterDir))*mat3(rotate(angularDistFromCenter, -imageUpDir))*imageCenterDir;
+    return viewDir;
+}
+
+QPointF ImageCanvas::imagePosToScreenNDCPos(QString const& filePath, QPointF const& posInImage) const
+{
+    const auto viewDir = imagePosToViewDir(filePath, posInImage);
+    const auto posOnScreenNDC = viewDirToScreenNDC(viewDir);
+    return {posOnScreenNDC.x, posOnScreenNDC.y};
 }

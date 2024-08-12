@@ -13,6 +13,7 @@
 #include <QDockWidget>
 #include <QApplication>
 #include <QDoubleSpinBox>
+#include "ControlPointList.hpp"
 #include "ImageCanvas.hpp"
 #include "ToolsWidget.hpp"
 #include "FileList.hpp"
@@ -142,6 +143,28 @@ Project parseProject(QWidget* parent, QString const& filePath)
                                                  .arg(project.filePaths.back()).arg(lineNum).toStdString());
                 continue;
             }
+            const QRegularExpression controlPointRegex(" controlPoint\\[([0-9]+)\\] ([0-9.]+|nan),([0-9.]+|nan)");
+            if(const auto match = controlPointRegex.match(line); match.hasMatch())
+            {
+                const auto idx = match.captured(1).toInt(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Failed to parse control point index for line \"%1\"")
+                                                 .arg(line).toStdString());
+
+                const auto x = match.captured(2).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Failed to parse control point X coordinate for line \"%1\"")
+                                                 .arg(line).toStdString());
+
+                const auto y = match.captured(3).toDouble(&ok);
+                if(!ok)
+                    throw std::runtime_error(QString("Failed to parse control point Y coordinate for line \"%1\"")
+                                                 .arg(line).toStdString());
+
+                if(img.controlPoints.size() < idx+1u)
+                    img.controlPoints.resize(idx+1u);
+                img.controlPoints[idx] = QPointF(x,y);
+            }
         }
     }
     catch(std::exception const& ex)
@@ -171,7 +194,11 @@ MainWindow::MainWindow(QStringList const& files)
     docks.push_back(fileList);
     fileList->addFiles(project.empty() ? files : project.filePaths);
 
-    tools = new ToolsWidget(fileList);
+    const auto controlPointList = new ControlPointList;
+    addDockWidget(Qt::RightDockWidgetArea, controlPointList);
+    docks.push_back(controlPointList);
+
+    tools = new ToolsWidget(fileList, controlPointList);
     if(!project.empty())
         tools->setImageProps(project.filePaths, project.perImageData);
     addDockWidget(Qt::TopDockWidgetArea, tools);
@@ -188,6 +215,7 @@ MainWindow::MainWindow(QStringList const& files)
 
     connect(tools, &ToolsWidget::settingChanged, canvas, qOverload<>(&QWidget::update));
     connect(tools, &ToolsWidget::projectChanged, this, &MainWindow::handleProjectChange);
+    connect(canvas, &ImageCanvas::pointMarked, controlPointList, &ControlPointList::setCurrentPointPos);
 
     qApp->installEventFilter(this);
 }
