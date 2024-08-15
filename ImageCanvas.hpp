@@ -8,8 +8,8 @@
 #include <QOpenGLTexture>
 #include <QOpenGLShaderProgram>
 #include <QOpenGLFunctions_3_3_Core>
+#include "ToolsWidget.hpp"
 
-class ToolsWidget;
 class ImageCanvas : public QOpenGLWidget, public QOpenGLFunctions_3_3_Core
 {
     Q_OBJECT

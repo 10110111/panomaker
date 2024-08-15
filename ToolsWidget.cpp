@@ -7,6 +7,7 @@
 #include <QFile>
 #include <QDebug>
 #include <QTimer>
+#include <QComboBox>
 #include <QTextStream>
 #include <QMessageBox>
 #include "DockScrollArea.hpp"
@@ -103,6 +104,22 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
     textureFilter_->setChecked(true);
     connect(textureFilter_, &QCheckBox::stateChanged, this, &ToolsWidget::settingChanged);
     layout->addWidget(textureFilter_);
+
+    {
+        projection_ = new QComboBox;
+        projection_->addItem(tr("Equirectangular"));
+        projection_->addItem(tr("Perspective"));
+        projection_->addItem(tr("Fisheye"));
+        projection_->setCurrentIndex(static_cast<int>(Projection::Equirectangular));
+        projection_->setSizePolicy(QSizePolicy::Expanding,QSizePolicy::Fixed);
+        connect(projection_, qOverload<int>(&QComboBox::currentIndexChanged), this, &ToolsWidget::settingChanged);
+        const auto hbox=new QHBoxLayout;
+        const auto label=new QLabel(tr("Projection"));
+        label->setBuddy(projection_);
+        hbox->addWidget(label);
+        hbox->addWidget(projection_);
+        layout->addLayout(hbox);
+    }
 
     layout->addStretch();
     setImagePropsEnabled(false);

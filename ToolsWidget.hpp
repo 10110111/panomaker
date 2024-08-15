@@ -4,6 +4,7 @@
 #include <QVector2D>
 #include <QVector3D>
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDockWidget>
 #include "Manipulator.hpp"
 
@@ -31,6 +32,14 @@ public:
 
 public:
     ToolsWidget(FileList* fileList, QWidget* parent=nullptr);
+
+    enum class Projection
+    {
+        Equirectangular,
+        Perspective,
+        Fisheye,
+    };
+
     QStringList filePaths() const;
     QString selectedFilePath() const { return selectedFilePath_; }
     float imageSmallerSideFoV(QString const& filePath) const;
@@ -61,6 +70,8 @@ public:
     bool projectNeedsSaving() const { return projectChanged_; }
     bool fileWasJustSelected() const { return fileWasJustSelected_; }
     bool fileIsChecked(QString const& filePath) const;
+
+    Projection projection() const { return static_cast<Projection>(projection_->currentIndex()); }
 
 signals:
     void settingChanged();
@@ -93,6 +104,7 @@ private:
     Manipulator* imageCenterShiftY_=nullptr;
     QCheckBox* horizonLine_=nullptr;
     QCheckBox* textureFilter_=nullptr;
+    QComboBox* projection_=nullptr;
     std::map<QString, ImageSettings> perFileData_;
     QString selectedFilePath_;
     bool fileWasJustSelected_ = false;

@@ -10,7 +10,6 @@
 #include <QMessageBox>
 #include <QImageReader>
 #include "timing.hpp"
-#include "ToolsWidget.hpp"
 
 static QPoint position(QMouseEvent* event)
 {
@@ -113,7 +112,7 @@ const float PI = 3.1415926535897932;
 #define PROJ_EQUIRECTANGULAR 0
 #define PROJ_PERSPECTIVE 1
 #define PROJ_FISHEYE 2
-const int projection = PROJ_EQUIRECTANGULAR; // TODO: make it a uniform
+uniform int projection;
 
 // Define Chebyshoff approximations for sin and cos. We need high-quality values,
 // while some GPUs have very broken implementations, e.g. Intel UHD Graphics 620.
@@ -395,6 +394,7 @@ void ImageCanvas::paintGL()
         displayProgram_.setUniformValue("imageUpDir", tools_->imageUpDir(imageTexIt->first));
         displayProgram_.setUniformValue("brightness", tools_->brightness(imageTexIt->first));
         displayProgram_.setUniformValue("opacity", tools_->opacity(imageTexIt->first));
+        displayProgram_.setUniformValue("projection", int(tools_->projection()));
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
