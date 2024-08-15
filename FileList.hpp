@@ -16,9 +16,11 @@ public:
     QString currentFilePath() const;
     void addFiles(QStringList const& files);
     bool perImageControlsLinked() const;
+    bool isChecked(QString const& filename) const;
 signals:
     void fileSelected(QString const& filename);
     void fileClicked(QString const& filename);
+    void fileChanged(QString const& filename);
 private:
     void onItemClicked(QListWidgetItem* item);
     void onItemSelected();

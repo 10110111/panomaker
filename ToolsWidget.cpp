@@ -109,6 +109,7 @@ ToolsWidget::ToolsWidget(FileList* fileList, QWidget* parent)
 
     connect(fileList_, &FileList::fileSelected, this, &ToolsWidget::onFileSelected);
     connect(fileList_, &FileList::fileClicked, this, &ToolsWidget::onFileClicked);
+    connect(fileList_, &FileList::fileChanged, this, &ToolsWidget::settingChanged);
     populatePerFileData();
 }
 
@@ -372,4 +373,9 @@ void ToolsWidget::setCameraYaw(const double yaw)
 void ToolsWidget::setZoomFactor(const double zoom)
 {
     zoomFactor_->setValue(zoom);
+}
+
+bool ToolsWidget::fileIsChecked(QString const& filePath) const
+{
+    return fileList_->isChecked(filePath);
 }

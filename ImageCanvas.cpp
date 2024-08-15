@@ -373,6 +373,8 @@ void ImageCanvas::paintGL()
 
     for(const auto& imageTexIt : iterators)
     {
+        if(!tools_->fileIsChecked(imageTexIt->first))
+            continue;
         imageTexIt->second->bind();
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, tools_->textureFilterEnabled() ? GL_LINEAR : GL_NEAREST);
         const float W = imageTexIt->second->width();

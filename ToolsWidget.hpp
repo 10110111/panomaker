@@ -60,6 +60,7 @@ public:
     bool saveProject(QString const& path) const;
     bool projectNeedsSaving() const { return projectChanged_; }
     bool fileWasJustSelected() const { return fileWasJustSelected_; }
+    bool fileIsChecked(QString const& filePath) const;
 
 signals:
     void settingChanged();

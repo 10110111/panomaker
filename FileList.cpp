@@ -31,11 +31,25 @@ FileList::FileList(QWidget* parent)
 
     connect(list_, &QListWidget::itemSelectionChanged, this, &FileList::onItemSelected);
     connect(list_, &QListWidget::itemClicked, this, &FileList::onItemClicked);
+    connect(list_, &QListWidget::itemChanged, this,
+            [this](QListWidgetItem* item) { emit fileChanged(item->data(FilePathRole).toString()); });
 }
 
 bool FileList::perImageControlsLinked() const
 {
         return linkPerImageControlsCB_->isChecked();
+}
+
+bool FileList::isChecked(QString const& filename) const
+{
+    for(int row = 0; row < list_->count(); ++row)
+    {
+        const auto item = list_->item(row);
+        if(item->data(FilePathRole).toString() != filename)
+            continue;
+        return item->checkState() == Qt::Checked;
+    }
+    return false;
 }
 
 void FileList::addFiles(QStringList const& files)
@@ -44,6 +58,7 @@ void FileList::addFiles(QStringList const& files)
     {
         const auto item = new QListWidgetItem(QFileInfo(file).fileName());
         item->setData(FilePathRole, file);
+        item->setCheckState(Qt::Checked);
         list_->addItem(item);
     }
 }
