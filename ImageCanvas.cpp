@@ -658,25 +658,41 @@ QPointF ImageCanvas::screenPosToCurrentImagePos(QPointF const& pos) const
 
 glm::vec3 ImageCanvas::imagePosToViewDir(QString const& filePath, QPointF const& posInImage) const
 {
-    using namespace glm;
-
     const auto imageTexIt = imageTextures_.find(filePath);
     if(imageTexIt == imageTextures_.end())
         return {0,0,0};
 
+    using namespace glm;
     const float W = imageTexIt->second->width();
     const float H = imageTexIt->second->height();
-    const vec3 imageCenterDir = toVec(tools_->imageCenterDir(imageTexIt->first));
-    const vec3 imageUpDir = toVec(tools_->imageUpDir(imageTexIt->first));
-    const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(imageTexIt->first);
+    const vec3 imageCenterDir = toVec(tools_->imageCenterDir(filePath));
+    const vec3 imageUpDir = toVec(tools_->imageUpDir(filePath));
+    const float imageSmallerSideFoV = tools_->imageSmallerSideFoV(filePath);
+    const float distortionTerm1 = tools_->distortionA(filePath);
+    const float distortionTerm2 = tools_->distortionB(filePath);
+    const float distortionTerm3 = tools_->distortionC(filePath);
+    const vec2 imageCenterShift = toVec(tools_->imageCenterShift(filePath));
+
+    return imagePosToViewDir(posInImage, W,H, imageCenterDir, imageUpDir, imageSmallerSideFoV,
+                             distortionTerm1, distortionTerm2, distortionTerm3, imageCenterShift);
+}
+
+glm::vec3 ImageCanvas::imagePosToViewDir(QPointF const& posInImage,
+                                         const float W, const float H,
+                                         const glm::vec3& imageCenterDir, const glm::vec3& imageUpDir,
+                                         const float imageSmallerSideFoV,
+                                         const float distortionTerm1,
+                                         const float distortionTerm2,
+                                         const float distortionTerm3,
+                                         const glm::vec2& imageCenterShiftPx) const
+{
+    using namespace glm;
+
     const float distNormalizationCoef = 1. / (std::tan(imageSmallerSideFoV / 2.));
-    const float distortionTerm1 = tools_->distortionA(imageTexIt->first);
-    const float distortionTerm2 = tools_->distortionB(imageTexIt->first);
-    const float distortionTerm3 = tools_->distortionC(imageTexIt->first);
     const float minSize = std::min(W,H);
     const auto texSize = vec2(W,H);
     const vec2 normCoordToTexCoordCoefs = (minSize-1) * vec2(1./W,1./H);
-    const vec2 imageCenterShift = toVec(2. / (minSize-1) * tools_->imageCenterShift(imageTexIt->first));
+    const vec2 imageCenterShift = 2.f / (minSize-1) * imageCenterShiftPx;
 
     const vec2 texCoord = (vec2(posInImage.x(), posInImage.y()) + 0.5f) / texSize;
     const vec2 centeredTexCoord = (texCoord - 0.5f) * 2.f;
