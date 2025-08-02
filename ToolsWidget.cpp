@@ -379,7 +379,7 @@ QVector3D ToolsWidget::imageUpDir(QString const& filePath) const
 	const glm::vec3 unrotated(-sinEl * cosAz, -sinEl * sinAz, cosEl);
 	// The rotated direction that we return is the one that takes imageRoll() into account.
 	const glm::vec3 centerDir(cosEl * cosAz, cosEl * sinAz, sinEl); // same as imageCenterDir(), but reusing sines & cosines
-	const glm::mat3 rotator = glm::rotate(-imageRoll(filePath), centerDir);
+	const glm::mat3 rotator = glm::rotate(float(-data.imageRoll * degree), centerDir);
 	const glm::vec3 rotated = rotator * unrotated;
 	return QVector3D(rotated[0], rotated[1], rotated[2]);
 }
