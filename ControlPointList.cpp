@@ -92,10 +92,12 @@ int ControlPointList::currentItemRow() const
     return -1;
 }
 
-void ControlPointList::onItemClicked(QListWidgetItem* item)
+void ControlPointList::onItemClicked(QListWidgetItem*)
 {
+    emit currentControlPointChanged();
 }
 
 void ControlPointList::onItemSelected()
 {
+    emit currentControlPointChanged();
 }

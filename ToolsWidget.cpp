@@ -148,6 +148,7 @@ ToolsWidget::ToolsWidget(FileList* fileList, ControlPointList* cpList, QWidget* 
     connect(controlPointList_, &ControlPointList::needNewPoint, this, &ToolsWidget::addNewControlPoint);
     connect(controlPointList_, &ControlPointList::needToApply, this, &ToolsWidget::applyControlPoints);
     connect(controlPointList_, &ControlPointList::currentPointPosChanged, this, &ToolsWidget::updateCurrentControlPoint);
+    connect(controlPointList_, &ControlPointList::currentControlPointChanged, this, &ToolsWidget::settingChanged);
     populatePerFileData();
 }
 
@@ -443,6 +444,11 @@ void ToolsWidget::setZoomFactor(const double zoom)
 bool ToolsWidget::fileIsChecked(QString const& filePath) const
 {
     return fileList_->isChecked(filePath);
+}
+
+int ToolsWidget::currentControlPoint() const
+{
+    return controlPointList_->currentItemRow();
 }
 
 void ToolsWidget::addNewControlPoint()

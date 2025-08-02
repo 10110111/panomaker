@@ -15,12 +15,13 @@ public:
     void setPoints(std::vector<QPointF> const& points);
     std::vector<QPointF> points() const;
     void setCurrentPointPos(QPointF const& pos);
+    int currentItemRow() const;
 signals:
     void needNewPoint();
     void needToApply();
     void currentPointPosChanged(int currentIndex, QPointF const&);
+    void currentControlPointChanged();
 private:
-    int currentItemRow() const;
     void onItemClicked(QListWidgetItem* item);
     void onItemSelected();
     void addNewPoint();

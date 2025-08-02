@@ -79,6 +79,7 @@ public:
     bool fileIsChecked(QString const& filePath) const;
 
     Projection projection() const { return static_cast<Projection>(projection_->currentIndex()); }
+    int currentControlPoint() const;
 
 signals:
     void settingChanged();

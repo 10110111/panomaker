@@ -493,6 +493,7 @@ void ImageCanvas::paintGL()
     if(selectedIt != imageTextures_.end() && tools_->fileIsChecked(selectedIt->first))
     {
         const auto& controlPoints = tools_->controlPoints(selectedIt->first);
+        const int selectedCP = tools_->currentControlPoint();
         int cpN = 0;
         for(const auto& imagePos : controlPoints)
         {
@@ -509,6 +510,8 @@ void ImageCanvas::paintGL()
             mvp.translate(ndcPos.x(), ndcPos.y());
             mvp.scale(double(controlPointMarkerTexture_->width()) / width(),
                       double(controlPointMarkerTexture_->height()) / height());
+            if(currCPN == selectedCP)
+                mvp.scale(2,2);
             controlPointMarkerProgram_.setUniformValue("mvp", mvp);
             controlPointMarkerProgram_.setUniformValue("color", controlPointColors[currCPN % std::size(controlPointColors)]);
             glActiveTexture(GL_TEXTURE0);
