@@ -11,12 +11,15 @@
 #include <QImageReader>
 #include "timing.hpp"
 
-static inline float texCoordToUnitRange(const float texCoord, const float texSize)
+namespace
+{
+
+inline float texCoordToUnitRange(const float texCoord, const float texSize)
 {
     return (texSize*texCoord-0.5)/(texSize-1);
 }
 
-static QPoint position(QMouseEvent* event)
+QPoint position(QMouseEvent* event)
 {
 #if QT_VERSION < QT_VERSION_CHECK(6,0,0)
     return event->pos();
@@ -31,7 +34,7 @@ inline glm::vec2 toVec(QVector2D const& v) { return {v.x(), v.y()}; }
 
 constexpr int OPENGL_MAJOR_VERSION=3;
 constexpr int OPENGL_MINOR_VERSION=3;
-static QSurfaceFormat makeFormat()
+QSurfaceFormat makeFormat()
 {
     QSurfaceFormat format;
     format.setVersion(OPENGL_MAJOR_VERSION,OPENGL_MINOR_VERSION);
@@ -39,8 +42,8 @@ static QSurfaceFormat makeFormat()
     return format;
 }
 
-static float invertDistortion(const float distortedR, float ruMax,
-                               const float a, const float b, const float c)
+float invertDistortion(const float distortedR, float ruMax,
+                       const float a, const float b, const float c)
 {
     float ruMin = 0;
     for(int n = 0; n < 24 && ruMin != ruMax; ++n)
@@ -57,6 +60,7 @@ static float invertDistortion(const float distortedR, float ruMax,
     return (ruMin + ruMax) / 2;
 }
 
+}
 
 ImageCanvas::ImageCanvas(ToolsWidget* tools, QWidget* parent)
     : QOpenGLWidget(parent)

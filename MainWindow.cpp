@@ -18,7 +18,10 @@
 #include "ToolsWidget.hpp"
 #include "FileList.hpp"
 
-static const QString appName = "PanoMaker";
+namespace
+{
+
+const QString appName = "PanoMaker";
 
 struct Project
 {
@@ -173,6 +176,8 @@ Project parseProject(QWidget* parent, QString const& filePath)
         qApp->exit(1);
     }
     return project;
+}
+
 }
 
 MainWindow::MainWindow(QStringList const& files)

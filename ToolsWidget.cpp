@@ -15,7 +15,10 @@
 #include "Manipulator.hpp"
 #include "FileList.hpp"
 
-static constexpr double degree = M_PI/180;
+namespace
+{
+
+constexpr double degree = M_PI/180;
 #define GET_IMAGE_DATA(filePath,whatWeWantFromData,defaultValue)                                    \
     const auto dataIt = perFileData_.find(filePath);                                                \
     if(dataIt == perFileData_.end())                                                                \
@@ -25,15 +28,17 @@ static constexpr double degree = M_PI/180;
     }                                                                                               \
     auto& data = dataIt->second
 
-static Manipulator* addManipulator(QVBoxLayout*const layout,
-                                   QString const& label, const double min, const double max, const double defaultValue,
-                                   const int decimalPlaces, QString const& unit="", const bool nonlinearSlider=false)
+Manipulator* addManipulator(QVBoxLayout*const layout,
+                            QString const& label, const double min, const double max, const double defaultValue,
+                            const int decimalPlaces, QString const& unit="", const bool nonlinearSlider=false)
 {
     const auto manipulator=new Manipulator(label, min, max, defaultValue, decimalPlaces, nonlinearSlider);
     layout->addWidget(manipulator);
     if(!unit.isEmpty())
         manipulator->setUnit(unit);
     return manipulator;
+}
+
 }
 
 ToolsWidget::ToolsWidget(FileList* fileList, ControlPointList* cpList, QWidget* parent)
