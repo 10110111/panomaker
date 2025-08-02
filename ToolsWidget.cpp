@@ -1,6 +1,7 @@
 #include "ToolsWidget.hpp"
 
 #include <cmath>
+#include <random>
 #include <cassert>
 #include <glm/glm.hpp>
 #include <glm/gtx/transform.hpp>
@@ -573,6 +574,10 @@ void ToolsWidget::applyControlPoints()
         return;
     }
 
+    std::mt19937 mt(std::random_device{}());
+    std::uniform_real_distribution<double> dist(0,1);
+    const auto rng=[&](){return dist(mt);};
+
     std::vector<OptimizerFileData> optimData;
     std::vector<double> values;
     std::vector<double> lowerBounds;
@@ -605,18 +610,8 @@ void ToolsWidget::applyControlPoints()
         upperBounds.push_back(80);
     }
     {
-        // Use the first file as a source of distortion data, and
-        // consider the distortion data to be the same for all files.
         // FIXME: If we want to support image sets from multiple
         // cameras, this should be moved to the per-file loop.
-        const auto& data = perFileData_.begin()->second;
-        values.push_back(data.distortionA);
-        values.push_back(data.distortionB);
-        values.push_back(data.distortionC);
-        values.push_back(data.smallerSideFoV);
-        values.push_back(data.imageCenterShiftX);
-        values.push_back(data.imageCenterShiftY);
-
         lowerBounds.push_back(-0.1);
         lowerBounds.push_back(-0.1);
         lowerBounds.push_back(-0.1);
@@ -630,6 +625,11 @@ void ToolsWidget::applyControlPoints()
         upperBounds.push_back(130);
         upperBounds.push_back(500);
         upperBounds.push_back(500);
+
+        const int numExtraParams = 6;
+        const int off = upperBounds.size() - numExtraParams;
+        for(int i = 0; i < numExtraParams; ++i)
+            values.push_back(rng() * (upperBounds[off + i] - lowerBounds[off + i]) + lowerBounds[off + i]);
     }
     assert(values.size() == upperBounds.size());
     assert(values.size() == lowerBounds.size());
@@ -640,48 +640,59 @@ void ToolsWidget::applyControlPoints()
     minimizer.set_min_objective(funcToMinimize, &optimData);
     minimizer.set_ftol_rel(1e-3);
 
-    try
+    std::vector<double> bestValues = values;
+    double bestError = INFINITY;
+
+    constexpr int maxIterations = 500;
+    for(int attempt = 0; attempt < maxIterations; ++attempt)
     {
-        double minf = INFINITY;
-        const auto result = minimizer.optimize(values, minf);
-        if(result > 0)
+        double errorMeasure = INFINITY;
+        int result = INT_MIN;
+        try
         {
-            qDebug() << "Found minimum, error measure:" << minf;
-            emit message(tr("Found minimum, error measure: %1").arg(minf));
-            unsigned n = 0;
-            bool firstFile = true;
-            for(auto& [path, data] : perFileData_)
-            {
-                if(!fileIsChecked(path)) continue;
-                if(!firstFile)
-                {
-                    data.centerElevation = values[n++];
-                    data.centerAzimuth = values[n++];
-                    data.imageRoll = values[n++];
-                }
-                data.distortionA       = values[values.size() - 6];
-                data.distortionB       = values[values.size() - 5];
-                data.distortionC       = values[values.size() - 4];
-                data.smallerSideFoV    = values[values.size() - 3];
-                data.imageCenterShiftX = values[values.size() - 2];
-                data.imageCenterShiftY = values[values.size() - 1];
-                firstFile = false;
-            }
-            onFileSelected(fileList_->currentFilePath());
-            projectChanged_ = true;
-            emit projectChanged();
-            emit settingChanged();
+            result = minimizer.optimize(values, errorMeasure);
         }
-        else
+        catch(const std::exception& ex)
         {
-            QMessageBox::critical(this, tr("Failed to optimize"),
-                                  tr("NLOpt failed with result %1").arg(minimizer.get_errmsg()));
-            return;
+            qCritical() << "NLOpt failed:" << ex.what();
+            result = INT_MIN;
         }
-    }
-    catch(const std::exception& ex)
-    {
-        qCritical() << "NLOpt failed:" << ex.what();
+        if(result <= 0 || !std::isfinite(errorMeasure))
+        {
+            qCritical() << "NLOpt failed with result: " << minimizer.get_errmsg();
+            continue;
+        }
+
+        if(errorMeasure < bestError)
+        {
+            bestValues = values;
+            bestError = errorMeasure;
+        }
     }
 
+    qDebug() << "Found minimum in" << maxIterations << "iterations, error measure:" << bestError;
+    emit message(tr("Found minimum, error measure: %1").arg(bestError));
+    unsigned n = 0;
+    firstFile = true;
+    for(auto& [path, data] : perFileData_)
+    {
+        if(!fileIsChecked(path)) continue;
+        if(!firstFile)
+        {
+            data.centerElevation = bestValues[n++];
+            data.centerAzimuth = bestValues[n++];
+            data.imageRoll = bestValues[n++];
+        }
+        data.distortionA       = bestValues[bestValues.size() - 6];
+        data.distortionB       = bestValues[bestValues.size() - 5];
+        data.distortionC       = bestValues[bestValues.size() - 4];
+        data.smallerSideFoV    = bestValues[bestValues.size() - 3];
+        data.imageCenterShiftX = bestValues[bestValues.size() - 2];
+        data.imageCenterShiftY = bestValues[bestValues.size() - 1];
+        firstFile = false;
+    }
+    onFileSelected(fileList_->currentFilePath());
+    projectChanged_ = true;
+    emit projectChanged();
+    emit settingChanged();
 }
