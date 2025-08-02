@@ -84,6 +84,7 @@ signals:
     void settingChanged();
     void projectChanged();
     void fileClicked(QString const& filePath);
+    void message(QString const& message);
 
 private:
     void onFileClicked(QString const& filePath);

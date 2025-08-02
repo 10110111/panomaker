@@ -230,6 +230,7 @@ MainWindow::MainWindow(QStringList const& files)
 
     connect(tools, &ToolsWidget::settingChanged, canvas, qOverload<>(&QWidget::update));
     connect(tools, &ToolsWidget::projectChanged, this, &MainWindow::handleProjectChange);
+    connect(tools, &ToolsWidget::message, [this](QString const& w){ statusBar()->showMessage(w); });
     connect(canvas, &ImageCanvas::pointMarked, controlPointList, &ControlPointList::setCurrentPointPos);
 
     qApp->installEventFilter(this);

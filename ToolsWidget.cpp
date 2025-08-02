@@ -647,6 +647,7 @@ void ToolsWidget::applyControlPoints()
         if(result > 0)
         {
             qDebug() << "Found minimum, error measure:" << minf;
+            emit message(tr("Found minimum, error measure: %1").arg(minf));
             unsigned n = 0;
             bool firstFile = true;
             for(auto& [path, data] : perFileData_)
