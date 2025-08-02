@@ -611,10 +611,6 @@ void ToolsWidget::applyControlPoints()
             continue;
         }
 
-        values.push_back(data.centerElevation);
-        values.push_back(data.centerAzimuth);
-        values.push_back(data.imageRoll);
-
         lowerBounds.push_back(-90);
         lowerBounds.push_back(-180);
         lowerBounds.push_back(-80);
@@ -622,6 +618,13 @@ void ToolsWidget::applyControlPoints()
         upperBounds.push_back(90);
         upperBounds.push_back(180);
         upperBounds.push_back(80);
+
+        values.push_back(std::clamp(data.centerElevation + (rng() - 0.5)*2 * 4*degree,
+                                    lowerBounds[values.size()], upperBounds[values.size()]));
+        values.push_back(std::clamp(data.centerAzimuth + (rng() - 0.5)*2 * 4*degree,
+                                    lowerBounds[values.size()], upperBounds[values.size()]));
+        values.push_back(std::clamp(data.imageRoll + (rng() - 0.5)*2 * 4*degree,
+                                    lowerBounds[values.size()], upperBounds[values.size()]));
     }
     {
         // FIXME: If we want to support image sets from multiple
