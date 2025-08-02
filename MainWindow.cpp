@@ -250,13 +250,30 @@ void MainWindow::closeEvent(QCloseEvent*const event)
         return;
     }
 
-    const auto ret = QMessageBox::question(this, tr("Question"), tr("Save project?"),
-                                           QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel,
-                                           QMessageBox::Yes);
+    const auto ret = QMessageBox::question(this, tr("Save Changes"),
+                                           projectFile.isEmpty() ? tr("Save project?")
+                                                                 : tr("Save changes to %1?").arg(QFileInfo(projectFile).fileName()),
+                                           QMessageBox::Yes|QMessageBox::No|QMessageBox::Cancel, QMessageBox::Yes);
     switch(ret)
     {
     case QMessageBox::Yes:
     {
+        if(!projectFile.isEmpty())
+        {
+            if(!tools->saveProject(projectFile))
+            {
+                QMessageBox::critical(this, tr("Failed to save project"),
+                                      tr("Failed to saved project to %1").arg(projectFile));
+                event->ignore();
+                break;
+            }
+            else
+            {
+                event->accept();
+                break;
+            }
+        }
+
         const auto path = QFileDialog::getSaveFileName(this, tr("Save project"), {},
                                                        "PanoMaker projects (*.panoproj)");
         if(path.isNull())
