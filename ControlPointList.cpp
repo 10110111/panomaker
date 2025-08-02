@@ -52,6 +52,7 @@ ControlPointList::ControlPointList(QWidget* parent)
 
 void ControlPointList::setPoints(std::vector<QPointF> const& points)
 {
+    const int current = currentItemRow();
     list_->clear();
     for(unsigned n = 0; n < points.size(); ++n)
     {
@@ -60,7 +61,7 @@ void ControlPointList::setPoints(std::vector<QPointF> const& points)
         setItemData(*item, point, n);
         list_->addItem(item);
     }
-    list_->setCurrentRow(points.size() - 1);
+    list_->setCurrentRow(current >= 0 ? current : points.size() - 1);
     applyButton_->setDisabled(points.empty());
 }
 
