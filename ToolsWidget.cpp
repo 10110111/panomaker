@@ -19,13 +19,14 @@ namespace
 {
 
 constexpr double degree = M_PI/180;
-#define GET_IMAGE_DATA(filePath,whatWeWantFromData,defaultValue)                                    \
-    const auto dataIt = perFileData_.find(filePath);                                                \
-    if(dataIt == perFileData_.end())                                                                \
-    {                                                                                               \
-        qWarning() << "Trying to get " whatWeWantFromData " for an unknown file:" << filePath;      \
-        return defaultValue;                                                                        \
-    }                                                                                               \
+#define GET_IMAGE_DATA(filePath,whatWeWantFromData,defaultValue)    \
+    const auto dataIt = perFileData_.find(filePath);                \
+    if(dataIt == perFileData_.end())                                \
+    {                                                               \
+        qWarning() << "Trying to get " whatWeWantFromData           \
+                      " for an unknown file:" << filePath;          \
+        return defaultValue;                                        \
+    }                                                               \
     auto& data = dataIt->second
 
 Manipulator* addManipulator(QVBoxLayout*const layout,
