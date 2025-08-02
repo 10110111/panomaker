@@ -18,12 +18,12 @@ class ImageCanvas : public QOpenGLWidget, public QOpenGLFunctions_3_3_Core
 public:
     ImageCanvas(ToolsWidget* tools, QWidget* parent=nullptr);
     ~ImageCanvas();
-    static glm::vec3 imagePosToViewDir(QPointF const& posInImage,
-                                       float W, float H,
-                                       const glm::vec3& imageCenterDir, const glm::vec3& imageUpDir,
-                                       float imageSmallerSideFoV, float distortionTerm1,
-                                       float distortionTerm2, float distortionTerm3,
-                                       const glm::vec2& imageCenterShiftPx);
+    static glm::dvec3 imagePosToViewDir(QPointF const& posInImage,
+                                        double W, double H,
+                                        const glm::dvec3& imageCenterDir, const glm::dvec3& imageUpDir,
+                                        double imageSmallerSideFoV, double distortionTerm1,
+                                        double distortionTerm2, double distortionTerm3,
+                                        const glm::dvec2& imageCenterShiftPx);
 
 signals:
     void warning(QString const&);
@@ -50,9 +50,9 @@ private:
     void setDragMode(DragMode mode, int x=0, int y=0) { dragMode_=mode; prevMouseX_=x; prevMouseY_=y; }
     QPointF screenPosToCurrentImagePos(QPointF const& pos) const;
     QPointF imagePosToScreenNDCPos(QString const& filePath, QPointF const& posInImage) const;
-    glm::vec3 imagePosToViewDir(QString const& filePath, QPointF const& posInImage) const;
-    glm::vec3 calcViewDir(QPointF const& position) const;
-    glm::vec2 viewDirToScreenNDC(glm::vec3 const& viewDir) const;
+    glm::dvec3 imagePosToViewDir(QString const& filePath, QPointF const& posInImage) const;
+    glm::dvec3 calcViewDir(QPointF const& position) const;
+    glm::dvec2 viewDirToScreenNDC(glm::dvec3 const& viewDir) const;
 
 private:
     std::map<QString, std::unique_ptr<QOpenGLTexture>> imageTextures_;

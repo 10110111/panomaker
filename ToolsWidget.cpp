@@ -46,7 +46,7 @@ Manipulator* addManipulator(QVBoxLayout*const layout,
 struct OptimizerFileData
 {
     ToolsWidget::ImageSettings settings;
-    std::vector<glm::vec3> controlPointsViewDirs;
+    std::vector<glm::dvec3> controlPointsViewDirs;
 };
 
 }
@@ -338,56 +338,56 @@ void ToolsWidget::setImageProp(double ImageSettings::*const prop, const double v
     }
 }
 
-float ToolsWidget::distortionA(QString const& filePath) const
+double ToolsWidget::distortionA(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "distortion value a", 0);
     return data.distortionA;
 }
 
-float ToolsWidget::distortionB(QString const& filePath) const
+double ToolsWidget::distortionB(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "distortion value b", 0);
     return data.distortionB;
 }
 
-float ToolsWidget::distortionC(QString const& filePath) const
+double ToolsWidget::distortionC(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "distortion value c", 0);
     return data.distortionC;
 }
 
-QVector2D ToolsWidget::imageCenterShift(QString const& filePath) const
+glm::dvec2 ToolsWidget::imageCenterShift(QString const& filePath) const
 {
-    GET_IMAGE_DATA(filePath, "image center shift", QVector2D(0,0));
-    return QVector2D(data.imageCenterShiftX, data.imageCenterShiftY);
+    GET_IMAGE_DATA(filePath, "image center shift", glm::dvec2(0,0));
+    return glm::dvec2(data.imageCenterShiftX, data.imageCenterShiftY);
 }
 
-float ToolsWidget::imageSmallerSideFoV(QString const& filePath) const
+double ToolsWidget::imageSmallerSideFoV(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "image smaller side FoV", M_PI/2);
     return degree * data.smallerSideFoV;
 }
 
-QVector3D ToolsWidget::imageCenterDir(QString const& filePath) const
+glm::dvec3 ToolsWidget::imageCenterDir(QString const& filePath) const
 {
-    GET_IMAGE_DATA(filePath, "image center direction", QVector3D(0,0,1));
+    GET_IMAGE_DATA(filePath, "image center direction", glm::dvec3(0,0,1));
     return imageCenterDir(data);
 }
 
-QVector3D ToolsWidget::imageCenterDir(ImageSettings const& data)
+glm::dvec3 ToolsWidget::imageCenterDir(ImageSettings const& data)
 {
-    return QVector3D(std::cos(degree*data.centerAzimuth) * std::cos(degree*data.centerElevation),
+    return glm::dvec3(std::cos(degree*data.centerAzimuth) * std::cos(degree*data.centerElevation),
                      std::sin(degree*data.centerAzimuth) * std::cos(degree*data.centerElevation),
                      std::sin(degree*data.centerElevation));
 }
 
-QVector3D ToolsWidget::imageUpDir(QString const& filePath) const
+glm::dvec3 ToolsWidget::imageUpDir(QString const& filePath) const
 {
-    GET_IMAGE_DATA(filePath, "image up direction", QVector3D(0,0,1));
+    GET_IMAGE_DATA(filePath, "image up direction", glm::dvec3(0,0,1));
     return imageUpDir(data);
 }
 
-QVector3D ToolsWidget::imageUpDir(ImageSettings const& data)
+glm::dvec3 ToolsWidget::imageUpDir(ImageSettings const& data)
 {
 	const auto az = degree*data.centerAzimuth;
 	const auto el = degree*data.centerElevation;
@@ -396,26 +396,27 @@ QVector3D ToolsWidget::imageUpDir(ImageSettings const& data)
 	const auto cosEl = std::cos(el);
 	const auto cosAz = std::cos(az);
 	const auto sinAz = std::sin(az);
-	const glm::vec3 unrotated(-sinEl * cosAz, -sinEl * sinAz, cosEl);
+	const glm::dvec3 unrotated(-sinEl * cosAz, -sinEl * sinAz, cosEl);
 	// The rotated direction that we return is the one that takes imageRoll() into account.
-	const glm::vec3 centerDir(cosEl * cosAz, cosEl * sinAz, sinEl); // same as imageCenterDir(), but reusing sines & cosines
-	const glm::mat3 rotator = glm::rotate(float(-data.imageRoll * degree), centerDir);
-	const glm::vec3 rotated = rotator * unrotated;
-	return QVector3D(rotated[0], rotated[1], rotated[2]);
+	const glm::dvec3 centerDir(cosEl * cosAz, cosEl * sinAz, sinEl); // same as imageCenterDir(), but reusing sines & cosines
+	const glm::dmat3 rotator = glm::rotate(-data.imageRoll * degree, centerDir);
+	const glm::dvec3 rotated = rotator * unrotated;
+	return rotated;
 }
-float ToolsWidget::imageRoll(QString const& filePath) const
+
+double ToolsWidget::imageRoll(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "image roll", 0);
     return degree*data.imageRoll;
 }
 
-float ToolsWidget::opacity(QString const& filePath) const
+double ToolsWidget::opacity(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "opacity", 0);
     return data.opacity;
 }
 
-float ToolsWidget::brightness(QString const& filePath) const
+double ToolsWidget::brightness(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "brightness", 0);
     return data.brightness;
@@ -504,16 +505,16 @@ double ToolsWidget::funcToMinimize(const unsigned numParams, const double *v, do
         data.settings.imageCenterShiftX = imageCenterShiftX;
         data.settings.imageCenterShiftY = imageCenterShiftY;
 
-        const float W = data.settings.width;
-        const float H = data.settings.height;
-        const vec3 imageCenterDir = toVec(ToolsWidget::imageCenterDir(data.settings));
-        const vec3 imageUpDir = toVec(ToolsWidget::imageUpDir(data.settings));
-        const float imageSmallerSideFoV = degree * data.settings.smallerSideFoV;
-        const float a = data.settings.distortionA;
-        const float b = data.settings.distortionB;
-        const float c = data.settings.distortionC;
-        const vec2 imageCenterShift = vec2(data.settings.imageCenterShiftX,
-                                           data.settings.imageCenterShiftY);
+        const double W = data.settings.width;
+        const double H = data.settings.height;
+        const dvec3 imageCenterDir = ToolsWidget::imageCenterDir(data.settings);
+        const dvec3 imageUpDir = ToolsWidget::imageUpDir(data.settings);
+        const double imageSmallerSideFoV = degree * data.settings.smallerSideFoV;
+        const double a = data.settings.distortionA;
+        const double b = data.settings.distortionB;
+        const double c = data.settings.distortionC;
+        const dvec2 imageCenterShift = dvec2(data.settings.imageCenterShiftX,
+                                             data.settings.imageCenterShiftY);
 
         auto& viewDirs = data.controlPointsViewDirs;
         int cpN = 0;
@@ -523,7 +524,7 @@ double ToolsWidget::funcToMinimize(const unsigned numParams, const double *v, do
             ++cpN;
             if(std::isnan(controlPoint.x()) || std::isnan(controlPoint.y()))
             {
-                viewDirs[currCPN] = vec3(NAN, NAN, NAN);
+                viewDirs[currCPN] = dvec3(NAN, NAN, NAN);
                 continue;
             }
             viewDirs[currCPN] = ImageCanvas::imagePosToViewDir(controlPoint, W, H,
@@ -583,7 +584,7 @@ void ToolsWidget::applyControlPoints()
 
         const auto dataIt = perFileData_.find(path);
         assert(dataIt != perFileData_.end());
-        optimData.push_back({dataIt->second, std::vector<glm::vec3>(dataIt->second.controlPoints.size())});
+        optimData.push_back({dataIt->second, std::vector<glm::dvec3>(dataIt->second.controlPoints.size())});
 
         if(firstFile)
         {

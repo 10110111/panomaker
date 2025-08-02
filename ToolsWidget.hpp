@@ -1,11 +1,10 @@
 #pragma once
 
 #include <cmath>
-#include <QVector2D>
-#include <QVector3D>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDockWidget>
+#include <glm/glm.hpp>
 #include "Manipulator.hpp"
 
 class FileList;
@@ -46,28 +45,28 @@ public:
 
     QStringList filePaths() const;
     QString selectedFilePath() const { return selectedFilePath_; }
-    float imageSmallerSideFoV(QString const& filePath) const;
-    QVector3D imageCenterDir(QString const& filePath) const;
-    static QVector3D imageCenterDir(ImageSettings const& data);
-    QVector3D imageUpDir(QString const& filePath) const;
-    static QVector3D imageUpDir(ImageSettings const& data);
-    float imageRoll(QString const& filePath) const;
-    float opacity(QString const& filePath) const;
-    float brightness(QString const& filePath) const;
+    double imageSmallerSideFoV(QString const& filePath) const;
+    glm::dvec3 imageCenterDir(QString const& filePath) const;
+    static glm::dvec3 imageCenterDir(ImageSettings const& data);
+    glm::dvec3 imageUpDir(QString const& filePath) const;
+    static glm::dvec3 imageUpDir(ImageSettings const& data);
+    double imageRoll(QString const& filePath) const;
+    double opacity(QString const& filePath) const;
+    double brightness(QString const& filePath) const;
 
-    float distortionA(QString const& filePath) const;
-    float distortionB(QString const& filePath) const;
-    float distortionC(QString const& filePath) const;
-    QVector2D imageCenterShift(QString const& filePath) const;
+    double distortionA(QString const& filePath) const;
+    double distortionB(QString const& filePath) const;
+    double distortionC(QString const& filePath) const;
+    glm::dvec2 imageCenterShift(QString const& filePath) const;
     bool perImageControlsLinked() const;
 
     std::vector<QPointF> const& controlPoints(QString const& filePath) const;
 
     bool horizonLineEnabled() const { return horizonLine_->isChecked(); }
     bool textureFilterEnabled() const { return textureFilter_->isChecked(); }
-    float zoomFactor() const { return zoomFactor_->value(); }
-    float cameraPitch() const { return cameraPitch_->value() * M_PI/180; }
-    float cameraYaw() const { return cameraYaw_->value() * M_PI/180; }
+    double zoomFactor() const { return zoomFactor_->value(); }
+    double cameraPitch() const { return cameraPitch_->value() * M_PI/180; }
+    double cameraYaw() const { return cameraYaw_->value() * M_PI/180; }
 
     void setCameraPitch(double pitch);
     void setCameraYaw(double yaw);
