@@ -560,6 +560,20 @@ double ToolsWidget::funcToMinimize(const unsigned numParams, const double *v, do
 
 void ToolsWidget::applyControlPoints()
 {
+    window()->setCursor(Qt::WaitCursor);
+    struct CursorRestorer
+    {
+        ~CursorRestorer()
+        {
+            mainWin->setCursor(Qt::ArrowCursor);
+        }
+        CursorRestorer(QWidget* mainWin)
+            : mainWin(mainWin)
+        {
+        }
+        QWidget* mainWin;
+    } cursorRestorer(window());
+
     if(perFileData_.empty())
     {
         qWarning() << "applyControlPoints() called with empty per-file data";
