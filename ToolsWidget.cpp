@@ -681,6 +681,7 @@ void ToolsWidget::applyControlPoints()
         {
             bestValues = values;
             bestError = errorMeasure;
+            qDebug().nospace() << "New best error at attempt " << attempt << ": " << bestError;
         }
     }
 
