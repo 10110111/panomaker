@@ -668,7 +668,7 @@ void ToolsWidget::applyControlPoints()
     std::vector<double> bestValues = values;
     double bestError = INFINITY;
 
-    constexpr int maxIterations = 500;
+    constexpr int maxIterations = 40;
     for(int attempt = 0; attempt < maxIterations; ++attempt)
     {
         double errorMeasure = INFINITY;
