@@ -483,6 +483,8 @@ void ToolsWidget::updateCurrentControlPoint(const int currentIndex, QPointF cons
     }
     dataIt->second.controlPoints[currentIndex] = pos;
     emit settingChanged();
+    projectChanged_ = true;
+    emit projectChanged();
 }
 
 double ToolsWidget::funcToMinimize(const unsigned numParams, const double *v, double*, void*const params)
