@@ -11,6 +11,7 @@
 #include <QTextStream>
 #include <QHBoxLayout>
 #include <QDockWidget>
+#include <QImageReader>
 #include <QApplication>
 #include <QDoubleSpinBox>
 #include "ControlPointList.hpp"
@@ -48,8 +49,17 @@ Project parseProject(QWidget* parent, QString const& filePath)
         {
             if(line.startsWith("file "))
             {
-                project.filePaths.push_back(line.mid(5));
+                const auto path = line.mid(5);
+                project.filePaths.push_back(path);
                 project.perImageData.push_back({});
+                QImageReader reader(project.filePaths.back());
+                if(!reader.canRead())
+                {
+                    throw std::runtime_error(QString("Can't read file %1: %2")
+                                                .arg(path).arg(reader.errorString()).toStdString());
+                }
+                project.perImageData.back().width = reader.size().width();
+                project.perImageData.back().height = reader.size().height();
                 continue;
             }
             if(project.filePaths.size() == 0)

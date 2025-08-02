@@ -17,6 +17,7 @@ public:
     void setCurrentPointPos(QPointF const& pos);
 signals:
     void needNewPoint();
+    void needToApply();
     void currentPointPosChanged(int currentIndex, QPointF const&);
 private:
     int currentItemRow() const;
@@ -25,5 +26,6 @@ private:
     void addNewPoint();
 private:
     QListWidget* list_ = nullptr;
+    QPushButton* applyButton_ = nullptr;
     QPushButton* newPointButton_ = nullptr;
 };

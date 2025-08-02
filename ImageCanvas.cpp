@@ -4,12 +4,12 @@
 #include <glm/gtx/transform.hpp>
 #include <QDebug>
 #include <QPainter>
-#include <QMatrix3x3>
 #include <QMatrix4x4>
 #include <QMouseEvent>
 #include <QMessageBox>
 #include <QImageReader>
 #include "timing.hpp"
+#include "Utils.hpp"
 
 namespace
 {
@@ -27,10 +27,6 @@ QPoint position(QMouseEvent* event)
     return event->position().toPoint();
 #endif
 }
-
-inline QMatrix3x3 toQMatrix(glm::mat3 const& m) { return QMatrix3x3(&transpose(m)[0][0]); }
-inline glm::vec3 toVec(QVector3D const& v) { return {v.x(), v.y(), v.z()}; }
-inline glm::vec2 toVec(QVector2D const& v) { return {v.x(), v.y()}; }
 
 constexpr int OPENGL_MAJOR_VERSION=3;
 constexpr int OPENGL_MINOR_VERSION=3;
@@ -294,11 +290,12 @@ void main()
 
 uniform sampler2D tex;
 in vec2 texCoord;
-out vec4 color;
+out vec4 result;
+uniform vec4 color;
 
 void main()
 {
-    color = texture(tex, texCoord);
+    result = texture(tex, texCoord) * color;
 }
 )";
         if(!controlPointMarkerProgram_.addShaderFromSourceCode(QOpenGLShader::Fragment, fragSrc))
@@ -484,11 +481,23 @@ void ImageCanvas::paintGL()
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 
+    static const QVector4D controlPointColors[] = {
+        {1,1,1,1}, // white
+        {1,0,0,1}, // red
+        {0,1,0,1}, // green
+        {0,0,1,1}, // blue
+        {0,1,1,1}, // cyan
+        {1,0,1,1}, // magenta
+        {1,1,0,1}, // yellow
+    };
     if(selectedIt != imageTextures_.end() && tools_->fileIsChecked(selectedIt->first))
     {
         const auto& controlPoints = tools_->controlPoints(selectedIt->first);
+        int cpN = 0;
         for(const auto& imagePos : controlPoints)
         {
+            const int currCPN = cpN;
+            ++cpN;
             if(std::isnan(imagePos.x()) || std::isnan(imagePos.y()))
                 continue;
             controlPointMarkerProgram_.bind();
@@ -501,6 +510,7 @@ void ImageCanvas::paintGL()
             mvp.scale(float(controlPointMarkerTexture_->width()) / width(),
                       float(controlPointMarkerTexture_->height()) / height());
             controlPointMarkerProgram_.setUniformValue("mvp", mvp);
+            controlPointMarkerProgram_.setUniformValue("color", controlPointColors[currCPN % std::size(controlPointColors)]);
             glActiveTexture(GL_TEXTURE0);
             glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
         }
@@ -688,7 +698,7 @@ glm::vec3 ImageCanvas::imagePosToViewDir(QPointF const& posInImage,
                                          const float distortionTerm1,
                                          const float distortionTerm2,
                                          const float distortionTerm3,
-                                         const glm::vec2& imageCenterShiftPx) const
+                                         const glm::vec2& imageCenterShiftPx)
 {
     using namespace glm;
 

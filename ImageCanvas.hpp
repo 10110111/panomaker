@@ -18,6 +18,12 @@ class ImageCanvas : public QOpenGLWidget, public QOpenGLFunctions_3_3_Core
 public:
     ImageCanvas(ToolsWidget* tools, QWidget* parent=nullptr);
     ~ImageCanvas();
+    static glm::vec3 imagePosToViewDir(QPointF const& posInImage,
+                                       float W, float H,
+                                       const glm::vec3& imageCenterDir, const glm::vec3& imageUpDir,
+                                       float imageSmallerSideFoV, float distortionTerm1,
+                                       float distortionTerm2, float distortionTerm3,
+                                       const glm::vec2& imageCenterShiftPx);
 
 signals:
     void warning(QString const&);
@@ -31,12 +37,6 @@ protected:
     void initializeGL() override;
     void resizeGL(int w, int h) override;
     void paintGL() override;
-    glm::vec3 imagePosToViewDir(QPointF const& posInImage,
-                                float W, float H,
-                                const glm::vec3& imageCenterDir, const glm::vec3& imageUpDir,
-                                float imageSmallerSideFoV, float distortionTerm1,
-                                float distortionTerm2, float distortionTerm3,
-                                const glm::vec2& imageCenterShiftPx) const;
 private:
     enum class DragMode
     {

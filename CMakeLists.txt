@@ -11,6 +11,8 @@ set(CMAKE_AUTOMOC ON)
 set(CMAKE_AUTOUIC ON)
 find_package(Qt5 5.12 REQUIRED Core OpenGL)
 
+find_package(NLopt REQUIRED)
+
 add_executable(panomaker
                 panomaker.cpp
                 ControlPointList.cpp
@@ -21,4 +23,4 @@ add_executable(panomaker
                 MainWindow.cpp
                 FileList.cpp
               )
-target_link_libraries(panomaker Qt5::Core Qt5::OpenGL GL)
+target_link_libraries(panomaker Qt5::Core Qt5::OpenGL GL ${NLOPT_LIBRARIES})

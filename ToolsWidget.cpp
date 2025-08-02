@@ -10,10 +10,13 @@
 #include <QComboBox>
 #include <QTextStream>
 #include <QMessageBox>
+#include <nlopt.hpp>
 #include "ControlPointList.hpp"
 #include "DockScrollArea.hpp"
 #include "Manipulator.hpp"
+#include "ImageCanvas.hpp"
 #include "FileList.hpp"
+#include "Utils.hpp"
 
 namespace
 {
@@ -39,6 +42,12 @@ Manipulator* addManipulator(QVBoxLayout*const layout,
         manipulator->setUnit(unit);
     return manipulator;
 }
+
+struct OptimizerFileData
+{
+    ToolsWidget::ImageSettings settings;
+    std::vector<glm::vec3> controlPointsViewDirs;
+};
 
 }
 
@@ -132,10 +141,11 @@ ToolsWidget::ToolsWidget(FileList* fileList, ControlPointList* cpList, QWidget* 
     layout->addStretch();
     setImagePropsEnabled(false);
 
-    connect(fileList_, &FileList::fileSelected, this, &ToolsWidget::onFileSelected);
+    connect(fileList_, &FileList::fileSelected, this, qOverload<QString const&>(&ToolsWidget::onFileSelected));
     connect(fileList_, &FileList::fileClicked, this, &ToolsWidget::onFileClicked);
     connect(fileList_, &FileList::fileChanged, this, &ToolsWidget::settingChanged);
     connect(controlPointList_, &ControlPointList::needNewPoint, this, &ToolsWidget::addNewControlPoint);
+    connect(controlPointList_, &ControlPointList::needToApply, this, &ToolsWidget::applyControlPoints);
     connect(controlPointList_, &ControlPointList::currentPointPosChanged, this, &ToolsWidget::updateCurrentControlPoint);
     populatePerFileData();
 }
@@ -231,7 +241,7 @@ void ToolsWidget::markJustSelectedFile()
     QTimer::singleShot(300, [this]{ fileWasJustSelected_ = false; emit settingChanged(); });
 }
 
-void ToolsWidget::onFileSelected(QString const& filePath)
+void ToolsWidget::onFileSelected(QString const& filePath, const bool selectedByUser)
 {
     const auto dataIt = perFileData_.find(filePath);
     if(dataIt == perFileData_.end())
@@ -243,7 +253,8 @@ void ToolsWidget::onFileSelected(QString const& filePath)
     }
 
     selectedFilePath_ = filePath;
-    markJustSelectedFile();
+    if(selectedByUser)
+        markJustSelectedFile();
 
     const auto& data = dataIt->second;
     {
@@ -360,6 +371,11 @@ float ToolsWidget::imageSmallerSideFoV(QString const& filePath) const
 QVector3D ToolsWidget::imageCenterDir(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "image center direction", QVector3D(0,0,1));
+    return imageCenterDir(data);
+}
+
+QVector3D ToolsWidget::imageCenterDir(ImageSettings const& data)
+{
     return QVector3D(std::cos(degree*data.centerAzimuth) * std::cos(degree*data.centerElevation),
                      std::sin(degree*data.centerAzimuth) * std::cos(degree*data.centerElevation),
                      std::sin(degree*data.centerElevation));
@@ -368,7 +384,11 @@ QVector3D ToolsWidget::imageCenterDir(QString const& filePath) const
 QVector3D ToolsWidget::imageUpDir(QString const& filePath) const
 {
     GET_IMAGE_DATA(filePath, "image up direction", QVector3D(0,0,1));
+    return imageUpDir(data);
+}
 
+QVector3D ToolsWidget::imageUpDir(ImageSettings const& data)
+{
 	const auto az = degree*data.centerAzimuth;
 	const auto el = degree*data.centerElevation;
 	// This unrotated direction is just a derivative of imageCenterDir() with respect to elevation
@@ -455,4 +475,211 @@ void ToolsWidget::updateCurrentControlPoint(const int currentIndex, QPointF cons
     }
     dataIt->second.controlPoints[currentIndex] = pos;
     emit settingChanged();
+}
+
+double ToolsWidget::funcToMinimize(const unsigned numParams, const double *v, double*, void*const params)
+{
+    auto& d = *static_cast<std::vector<OptimizerFileData>*>(params);
+
+    const double distortionA       = v[numParams - 6];
+    const double distortionB       = v[numParams - 5];
+    const double distortionC       = v[numParams - 4];
+    const double smallerSideFoV    = v[numParams - 3];
+    const double imageCenterShiftX = v[numParams - 2];
+    const double imageCenterShiftY = v[numParams - 1];
+    using namespace glm;
+    unsigned imgN = 0, paramIndex = 0;
+    for(auto& data : d)
+    {
+        if(imgN != 0)
+        {
+            data.settings.centerElevation = v[paramIndex++];
+            data.settings.centerAzimuth = v[paramIndex++];
+            data.settings.imageRoll = v[paramIndex++];
+        }
+        data.settings.distortionA       = distortionA;
+        data.settings.distortionB       = distortionB;
+        data.settings.distortionC       = distortionC;
+        data.settings.smallerSideFoV    = smallerSideFoV;
+        data.settings.imageCenterShiftX = imageCenterShiftX;
+        data.settings.imageCenterShiftY = imageCenterShiftY;
+
+        const float W = data.settings.width;
+        const float H = data.settings.height;
+        const vec3 imageCenterDir = toVec(ToolsWidget::imageCenterDir(data.settings));
+        const vec3 imageUpDir = toVec(ToolsWidget::imageUpDir(data.settings));
+        const float imageSmallerSideFoV = degree * data.settings.smallerSideFoV;
+        const float a = data.settings.distortionA;
+        const float b = data.settings.distortionB;
+        const float c = data.settings.distortionC;
+        const vec2 imageCenterShift = vec2(data.settings.imageCenterShiftX,
+                                           data.settings.imageCenterShiftY);
+
+        auto& viewDirs = data.controlPointsViewDirs;
+        int cpN = 0;
+        for(const auto& controlPoint : data.settings.controlPoints)
+        {
+            const int currCPN = cpN;
+            ++cpN;
+            if(std::isnan(controlPoint.x()) || std::isnan(controlPoint.y()))
+            {
+                viewDirs[currCPN] = vec3(NAN, NAN, NAN);
+                continue;
+            }
+            viewDirs[currCPN] = ImageCanvas::imagePosToViewDir(controlPoint, W, H,
+                                                               imageCenterDir, imageUpDir,
+                                                               imageSmallerSideFoV,
+                                                               a, b, c,
+                                                               imageCenterShift);
+        }
+        ++imgN;
+    }
+    assert(paramIndex + 6 == numParams);
+
+    double error = 0;
+    for(unsigned imgA = 0; imgA < d.size(); ++imgA)
+    {
+        for(unsigned imgB = 0; imgB < imgA; ++imgB)
+        {
+            const int numCPs = d[imgA].controlPointsViewDirs.size();
+            for(int cpN = 0; cpN < numCPs; ++cpN)
+            {
+                const auto& cpA = d[imgA].controlPointsViewDirs[cpN];
+                const auto& cpB = d[imgB].controlPointsViewDirs[cpN];
+                if(std::isnan(cpA[0]) || std::isnan(cpB[0]))
+                    continue;
+                const auto prod = std::atan2(length(cross(cpA, cpB)), dot(cpA, cpB)) / smallerSideFoV;
+                error += prod * prod;
+            }
+        }
+    }
+    return error;
+}
+
+void ToolsWidget::applyControlPoints()
+{
+    if(perFileData_.empty())
+    {
+        qWarning() << "applyControlPoints() called with empty per-file data";
+        return;
+    }
+    unsigned numCheckedFiles = 0;
+    for(const auto& path : fileList_->filePaths())
+        numCheckedFiles += fileIsChecked(path);
+    if(numCheckedFiles < 2)
+    {
+        qWarning() << "applyControlPoints() called with less than two files checked";
+        return;
+    }
+
+    std::vector<OptimizerFileData> optimData;
+    std::vector<double> values;
+    std::vector<double> lowerBounds;
+    std::vector<double> upperBounds;
+    bool firstFile = true;
+    for(const auto& [path, data] : perFileData_)
+    {
+        if(!fileIsChecked(path)) continue;
+
+        const auto dataIt = perFileData_.find(path);
+        assert(dataIt != perFileData_.end());
+        optimData.push_back({dataIt->second, std::vector<glm::vec3>(dataIt->second.controlPoints.size())});
+
+        if(firstFile)
+        {
+            firstFile = false;
+            continue;
+        }
+
+        values.push_back(data.centerElevation);
+        values.push_back(data.centerAzimuth);
+        values.push_back(data.imageRoll);
+
+        lowerBounds.push_back(-90);
+        lowerBounds.push_back(-180);
+        lowerBounds.push_back(-80);
+
+        upperBounds.push_back(90);
+        upperBounds.push_back(180);
+        upperBounds.push_back(80);
+    }
+    {
+        // Use the first file as a source of distortion data, and
+        // consider the distortion data to be the same for all files.
+        // FIXME: If we want to support image sets from multiple
+        // cameras, this should be moved to the per-file loop.
+        const auto& data = perFileData_.begin()->second;
+        values.push_back(data.distortionA);
+        values.push_back(data.distortionB);
+        values.push_back(data.distortionC);
+        values.push_back(data.smallerSideFoV);
+        values.push_back(data.imageCenterShiftX);
+        values.push_back(data.imageCenterShiftY);
+
+        lowerBounds.push_back(-0.1);
+        lowerBounds.push_back(-0.1);
+        lowerBounds.push_back(-0.1);
+        lowerBounds.push_back(0.01);
+        lowerBounds.push_back(-500);
+        lowerBounds.push_back(-500);
+
+        upperBounds.push_back(0.1);
+        upperBounds.push_back(0.1);
+        upperBounds.push_back(0.1);
+        upperBounds.push_back(130);
+        upperBounds.push_back(500);
+        upperBounds.push_back(500);
+    }
+    assert(values.size() == upperBounds.size());
+    assert(values.size() == lowerBounds.size());
+
+    nlopt::opt minimizer(nlopt::algorithm::LN_NELDERMEAD, values.size());
+    minimizer.set_lower_bounds(lowerBounds);
+    minimizer.set_upper_bounds(upperBounds);
+    minimizer.set_min_objective(funcToMinimize, &optimData);
+    minimizer.set_ftol_rel(1e-3);
+
+    try
+    {
+        double minf = INFINITY;
+        const auto result = minimizer.optimize(values, minf);
+        if(result > 0)
+        {
+            qDebug() << "Found minimum, error measure:" << minf;
+            unsigned n = 0;
+            bool firstFile = true;
+            for(auto& [path, data] : perFileData_)
+            {
+                if(!fileIsChecked(path)) continue;
+                if(!firstFile)
+                {
+                    data.centerElevation = values[n++];
+                    data.centerAzimuth = values[n++];
+                    data.imageRoll = values[n++];
+                }
+                data.distortionA       = values[values.size() - 6];
+                data.distortionB       = values[values.size() - 5];
+                data.distortionC       = values[values.size() - 4];
+                data.smallerSideFoV    = values[values.size() - 3];
+                data.imageCenterShiftX = values[values.size() - 2];
+                data.imageCenterShiftY = values[values.size() - 1];
+                firstFile = false;
+            }
+            onFileSelected(fileList_->currentFilePath());
+            projectChanged_ = true;
+            emit projectChanged();
+            emit settingChanged();
+        }
+        else
+        {
+            QMessageBox::critical(this, tr("Failed to optimize"),
+                                  tr("NLOpt failed with result %1").arg(minimizer.get_errmsg()));
+            return;
+        }
+    }
+    catch(const std::exception& ex)
+    {
+        qCritical() << "NLOpt failed:" << ex.what();
+    }
+
 }

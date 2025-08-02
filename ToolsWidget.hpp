@@ -29,6 +29,8 @@ public:
         double imageRoll = 0;
         double opacity = 1;
         double brightness = 1;
+        double width = 0;
+        double height = 0;
         std::vector<QPointF> controlPoints;
     };
 
@@ -46,7 +48,9 @@ public:
     QString selectedFilePath() const { return selectedFilePath_; }
     float imageSmallerSideFoV(QString const& filePath) const;
     QVector3D imageCenterDir(QString const& filePath) const;
+    static QVector3D imageCenterDir(ImageSettings const& data);
     QVector3D imageUpDir(QString const& filePath) const;
+    static QVector3D imageUpDir(ImageSettings const& data);
     float imageRoll(QString const& filePath) const;
     float opacity(QString const& filePath) const;
     float brightness(QString const& filePath) const;
@@ -84,13 +88,16 @@ signals:
 
 private:
     void onFileClicked(QString const& filePath);
-    void onFileSelected(QString const& filePath);
+    void onFileSelected(QString const& filePath) { onFileSelected(filePath, false); }
+    void onFileSelected(QString const& filePath, bool selectedByUser);
     void populatePerFileData();
     void markJustSelectedFile();
     void setImageProp(double ImageSettings::* prop, double value);
     void setImagePropsEnabled(bool enable);
     void addNewControlPoint();
     void updateCurrentControlPoint(int currentIndex, QPointF const&);
+    void applyControlPoints();
+    static double funcToMinimize(const unsigned n, const double *v, double*, void*const params);
 
 private:
     FileList* fileList_=nullptr;

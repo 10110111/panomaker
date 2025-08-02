@@ -40,10 +40,14 @@ ControlPointList::ControlPointList(QWidget* parent)
     layout->addWidget(list_);
     newPointButton_ = new QPushButton("&New point");
     layout->addWidget(newPointButton_);
+    applyButton_ = new QPushButton("Opti&mize!");
+    applyButton_->setDisabled(true);
+    layout->addWidget(applyButton_);
 
     connect(list_, &QListWidget::itemSelectionChanged, this, &ControlPointList::onItemSelected);
     connect(list_, &QListWidget::itemClicked, this, &ControlPointList::onItemClicked);
     connect(newPointButton_, &QPushButton::clicked, this, &ControlPointList::needNewPoint);
+    connect(applyButton_, &QPushButton::clicked, this, &ControlPointList::needToApply);
 }
 
 void ControlPointList::setPoints(std::vector<QPointF> const& points)
@@ -57,6 +61,7 @@ void ControlPointList::setPoints(std::vector<QPointF> const& points)
         list_->addItem(item);
     }
     list_->setCurrentRow(points.size() - 1);
+    applyButton_->setDisabled(points.empty());
 }
 
 std::vector<QPointF> ControlPointList::points() const
