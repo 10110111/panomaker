@@ -12,7 +12,7 @@ class ControlPointList : public QDockWidget
     Q_OBJECT
 public:
     ControlPointList(QWidget* parent = nullptr);
-    void setPoints(std::vector<QPointF> const& points);
+    void setPoints(std::vector<QPointF> const& points, bool selectLast);
     std::vector<QPointF> points() const;
     void setCurrentPointPos(QPointF const& pos);
     int currentItemRow() const;

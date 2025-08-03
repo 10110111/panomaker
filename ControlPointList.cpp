@@ -50,7 +50,7 @@ ControlPointList::ControlPointList(QWidget* parent)
     connect(applyButton_, &QPushButton::clicked, this, &ControlPointList::needToApply);
 }
 
-void ControlPointList::setPoints(std::vector<QPointF> const& points)
+void ControlPointList::setPoints(std::vector<QPointF> const& points, const bool selectLast)
 {
     const int current = currentItemRow();
     list_->clear();
@@ -61,7 +61,7 @@ void ControlPointList::setPoints(std::vector<QPointF> const& points)
         setItemData(*item, point, n);
         list_->addItem(item);
     }
-    list_->setCurrentRow(current >= 0 ? current : points.size() - 1);
+    list_->setCurrentRow(selectLast || current < 0 ? points.size() - 1 : current);
     applyButton_->setDisabled(points.empty());
 }
 

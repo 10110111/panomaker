@@ -285,7 +285,7 @@ void ToolsWidget::onFileSelected(QString const& filePath, const bool selectedByU
     }
     setImagePropsEnabled(true);
 
-    controlPointList_->setPoints(data.controlPoints);
+    controlPointList_->setPoints(data.controlPoints, false);
     emit settingChanged();
 }
 
@@ -468,7 +468,7 @@ void ToolsWidget::addNewControlPoint()
         qWarning() << "Selected file path doesn't exist in per-file data";
         return;
     }
-    controlPointList_->setPoints(dataIt->second.controlPoints);
+    controlPointList_->setPoints(dataIt->second.controlPoints, true);
     projectChanged_ = true;
     emit projectChanged();
 }
